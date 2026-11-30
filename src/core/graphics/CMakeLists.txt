@@ -4,6 +4,8 @@
 find_package(glm REQUIRED CONFIG)
 # Mesh files (FR-GFX-12): glTF 2.0 and OBJ (Debian: libassimp-dev).
 find_package(assimp 5.2 REQUIRED CONFIG)
+# HUD glyphs as signed distance fields (FT_RENDER_MODE_SDF, Debian: libfreetype-dev).
+find_package(Freetype 2.11 REQUIRED)
 
 ds_add_core_module(graphics
     SOURCES
@@ -16,9 +18,11 @@ ds_add_core_module(graphics
         mesh_loader.cpp
         shader_library.cpp
         exposure.cpp
+        glyph_atlas.cpp
         image.cpp
         module.cpp
         ortho_textures.cpp
+        overlay.cpp
         renderer.cpp
         weather_view.cpp
         shader_source.cpp
@@ -33,7 +37,7 @@ ds_add_core_module(graphics
         glm::glm)
 
 # glad and OpenGL stay private: public headers expose no GL or glad types.
-target_link_libraries(ds_graphics PRIVATE ds::glad OpenGL::GL assimp::assimp)
+target_link_libraries(ds_graphics PRIVATE ds::glad OpenGL::GL assimp::assimp Freetype::Freetype)
 
 # Shaders (FR-GFX-04) and the moon albedo map, found at run time in <prefix>/share.
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/assets/shaders/

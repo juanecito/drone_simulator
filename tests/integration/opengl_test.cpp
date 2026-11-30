@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 #include <QColor>
-#include <QCoreApplication>
+#include <QDockWidget>
 #include <QElapsedTimer>
-#include <QEvent>
 #include <QImage>
 #include <QLabel>
 #include <QOffscreenSurface>
@@ -281,6 +280,38 @@ TEST(Viewport, ChaseViewShowsTheDroneAndTheHud) {
     EXPECT_FALSE(window.viewport()->chaseInsetRects().has_value()) << "insets only in Chase";
 }
 
+// The 3D view is a native window inside the main window: keys reach it once it has the focus,
+// and the main window's menu shortcuts still work from it (FR-UI-05).
+TEST(Viewport, KeysReachTheViewAndShortcutsStillWork) {
+    DS_REQUIRE_OPENGL_45();
+
+    ds::app::MainWindow window;
+    QSignalSpy ready(window.viewport(), &ds::app::Viewport::glReady);
+    window.resize(960, 600);
+    window.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&window));
+    if (ready.isEmpty()) {
+        ASSERT_TRUE(ready.wait(5000)) << "viewport did not initialise";
+    }
+    window.activateWindow();
+    window.viewportWidget()->setFocus();
+    QTest::qWait(200);
+
+    // `C`: the next camera.
+    const auto mode = window.simulation()->cameraMode();
+    QTest::keyClick(window.viewport(), Qt::Key_C);
+    QTest::qWait(50);
+    EXPECT_NE(window.simulation()->cameraMode(), mode) << "key not delivered to the 3D view";
+
+    // F9 (a menu shortcut): hides or shows the panel.
+    auto* dock = window.findChild<QDockWidget*>();
+    ASSERT_NE(dock, nullptr);
+    const bool shown = dock->isVisible();
+    QTest::keyClick(window.viewport(), Qt::Key_F9);
+    QTest::qWait(100);
+    EXPECT_NE(dock->isVisible(), shown) << "F9 did not reach the main window";
+}
+
 // A mission in flight (M5): the mission's items are drawn and the HUD shows the mission panel.
 TEST(Viewport, MissionItemsAndPanelAreDrawn) {
     DS_REQUIRE_OPENGL_45();
@@ -362,13 +393,6 @@ QImage settledFrame(ds::app::Viewport& viewport, int timeoutMs) {
     return previous;
 }
 
-// Qt replaces the viewport's OpenGL context when the window's graphics device is lost (for
-// example after suspend/resume with the NVIDIA driver) or the widget moves to another window:
-// it sends WindowAboutToChangeInternal and WindowChangeInternal, destroys the context and calls
-// initializeGL() again in a new one. The renderer must drop its old objects with the old
-// context and rebuild them in the new one. Regression: the old objects were deleted with the
-// new context current, deleting the new renderer's objects that had the same names; the next
-// indexed draw then ran with no element buffer and crashed inside libnvidia-glcore.
 TEST(Viewport, ObstacleFiguresAreDrawn) {
     DS_REQUIRE_OPENGL_45();
 
@@ -478,6 +502,11 @@ TEST(Viewport, SimulationSignalsAreNotSentWhileThe3dViewPaints) {
     }
 }
 
+// The viewport replaces its OpenGL context when the graphics device is lost (for example after
+// suspend/resume with the NVIDIA driver). The renderer must drop its old objects with the old
+// context and rebuild them in the new one. Regression: the old objects were deleted with the
+// new context current, deleting the new renderer's objects that had the same names; the next
+// indexed draw then ran with no element buffer and crashed inside libnvidia-glcore.
 TEST(Viewport, SurvivesTheContextBeingRecreated) {
     DS_REQUIRE_OPENGL_45();
 
@@ -504,10 +533,7 @@ TEST(Viewport, SurvivesTheContextBeingRecreated) {
 
     for (int round = 1; round <= 2; ++round) {
         const auto initialisations = ready.count();
-        QEvent aboutToChange(QEvent::WindowAboutToChangeInternal);
-        QCoreApplication::sendEvent(window.viewport(), &aboutToChange);
-        QEvent changed(QEvent::WindowChangeInternal);
-        QCoreApplication::sendEvent(window.viewport(), &changed);
+        window.viewport()->recreateContext();
         if (ready.count() == initialisations) {
             ASSERT_TRUE(ready.wait(5000)) << "viewport was not initialised again";
         }

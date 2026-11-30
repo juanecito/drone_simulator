@@ -4,21 +4,26 @@
 #pragma once
 
 #include <QElapsedTimer>
-#include <QOpenGLWidget>
+#include <QImage>
 #include <QPoint>
 #include <QPointer>
 #include <QRectF>
 #include <QString>
+#include <QWindow>
 
 #include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
 
+#include "ds/graphics/overlay.hpp"
 #include "ds/graphics/renderer.hpp"
+#include "ds/sim/hud_overlay.hpp"
+
+class QOpenGLContext;
 
 /// @file
-/// @brief 3D viewport widget hosting the OpenGL renderer (FR-UI-01, FR-GFX-01, FR-UI-05).
+/// @brief 3D viewport window hosting the OpenGL renderer (FR-UI-01, FR-GFX-01, FR-UI-05).
 /// @ingroup app
 
 namespace ds::app {
@@ -26,10 +31,14 @@ namespace ds::app {
 class SceneController;
 class SimulationController;
 
-/// @brief Central widget of the main window: owns the OpenGL 4.5 context and the Renderer,
-/// renders the scene continuously, drives the free-fly camera and routes the flight keys.
-/// @details The context format comes from `QSurfaceFormat::defaultFormat()`, which main()
-/// sets to 4.5 core before `QApplication` is created.
+/// @brief The 3D view: a native window with the application's only OpenGL 4.5 context and
+/// the Renderer; renders the scene continuously, draws the HUD over it in the same context
+/// (graphics::Overlay), drives the free-fly camera and routes the flight keys.
+/// @details The main window embeds it with `QWidget::createWindowContainer()`. The context
+/// format comes from `QSurfaceFormat::defaultFormat()`, which main() sets to 4.5 core before
+/// `QApplication` is created. Frames are drawn straight into the window's back buffer and
+/// swapped by the viewport (no offscreen copy, no Qt composition); the next frame is
+/// requested after each swap, which V-Sync paces.
 ///
 /// Free camera: click to capture the mouse (look around), `Esc` to release it;
 /// `W`/`S`/`A`/`D` (or arrows) move, `E`/`Q` (or Page Up/Down) climb and descend, `Shift` is
@@ -43,14 +52,14 @@ class SimulationController;
 /// `A`/`D` (or left/right) steer, `Space` brakes while held. Both: `Enter` arms or disarms,
 /// `1`–`4` select the flight or drive mode, `L` the lights. Always: `C` next camera, `P`
 /// pause or resume, `R` reset the vehicle.
-class Viewport final : public QOpenGLWidget {
+class Viewport final : public QWindow {
     Q_OBJECT
 
 public:
     /// @brief Creates the viewport. Without @p scene it only clears the frame; without
     /// @p simulation there is no vehicle (free camera only).
     explicit Viewport(SceneController* scene = nullptr, SimulationController* simulation = nullptr,
-                      QWidget* parent = nullptr);
+                      QWindow* parent = nullptr);
     ~Viewport() override;
 
     Viewport(const Viewport&) = delete;
@@ -72,7 +81,16 @@ public:
     [[nodiscard]] const graphics::ExposureReadout& exposure() const noexcept { return exposure_; }
     /// @brief The camera of the last frame (free or vehicle camera).
     [[nodiscard]] const graphics::Camera& lastCamera() const noexcept { return lastCamera_; }
-    /// @brief Rectangles of the chase insets in widget coordinates (the top view bottom left,
+    /// @brief The OpenGL context (null until the window is first exposed).
+    [[nodiscard]] QOpenGLContext* context() const noexcept { return context_.get(); }
+    /// @brief Renders a frame now and returns it (with the HUD), at device-pixel resolution;
+    /// a null image before the context is ready. For tests and screenshots.
+    [[nodiscard]] QImage grabFramebuffer();
+    /// @brief Destroys the OpenGL context and creates a new one, as after the graphics device
+    /// was lost: the renderer's objects are released with the old context and rebuilt in the
+    /// new one; glReady() is emitted again.
+    void recreateContext();
+    /// @brief Rectangles of the chase insets in window coordinates (the top view bottom left,
     /// the behind view bottom right), or nothing when neither is shown (not the Chase camera,
     /// both hidden, or a viewport smaller than 320 × 240). A hidden inset keeps its rectangle:
     /// see chaseInsetsShown().
@@ -99,14 +117,11 @@ signals:
     void mouseCaptureChanged(bool captured);
 
 protected:
-    /// @brief Loads OpenGL, validates the context and loads the shaders.
-    /// @details Runs again whenever Qt replaces the widget's context (the graphics device was
-    /// lost, or the widget moved to another window); the old context's resources are released
-    /// just before that context is destroyed.
-    void initializeGL() override;
-    /// @brief Advances the scene and renders one frame at device-pixel resolution.
-    /// @details The simulation is advanced between frames, outside painting.
-    void paintGL() override;
+    /// @brief Frame requests (UpdateRequest), and the native surface going away (its GL
+    /// objects are released first).
+    bool event(QEvent* event) override;
+    /// @brief Creates the context on first exposure, then renders.
+    void exposeEvent(QExposeEvent* event) override;
     /// @brief Movement keys and `Esc` (releases the mouse).
     void keyPressEvent(QKeyEvent* event) override;
     /// @brief Movement keys.
@@ -129,7 +144,17 @@ private:
     bool flightKey(SimulationController& sim, int key, bool pressed);
     bool commandKey(SimulationController& sim, int key);
     void captureMouse();
+    // Creates the context and loads OpenGL and the shaders; false (glFailed() emitted) if not.
+    bool initializeGl();
+    // Releases the renderer's objects with the context current, before the context or the
+    // window surface goes away.
     void releaseGl();
+    // Makes the context current, recreating it if the graphics device was lost.
+    bool makeCurrent();
+    // Renders one frame into the back buffer (call with the context current).
+    graphics::FrameTarget renderFrame();
+    // Renders and swaps a frame, then schedules the next.
+    void renderNow();
     // Next frame after a buffer swap: at once, or slowly while a file dialog is open.
     void scheduleFrame();
     // Advances the simulation and sends the frame statistics, from the event loop between
@@ -138,11 +163,13 @@ private:
     // of paintGL().
     void advanceSimulation();
     void renderScene(const graphics::FrameTarget& target);
-    void paintHud(const SimulationController& sim);
     void renderInsets(const SimulationController& sim, const graphics::FrameTarget& target,
                       const graphics::FrameInput& main);
-    void paintAttribution();
-    void paintFreeCompass(const SimulationController& sim, const graphics::Camera& camera);
+    // The 2D overlay over the frame: HUD (vehicle cameras) or compass (free camera), inset
+    // frames, data attribution.
+    void drawOverlay(const SimulationController* sim, const graphics::Camera& camera);
+    void drawHud(const SimulationController& sim, double scale);
+    [[nodiscard]] double hudScale() const noexcept;
 
     SceneController* scene_;
     QPointer<SimulationController> simulation_;  // Cleared if it is deleted first.
@@ -150,8 +177,13 @@ private:
     graphics::Camera lastCamera_;
     std::array<graphics::Camera, 2> insetCameras_;  // Of the last frame (top, behind).
     std::array<bool, 2> insetShown_{true, true};    // Top, behind.
+    std::unique_ptr<QOpenGLContext> context_;
     std::unique_ptr<graphics::Renderer> renderer_;
     std::optional<graphics::GlInfo> glInfo_;
+    bool glUsable_ = false;  // Context created and validated, resources loaded.
+    bool glFailed_ = false;  // glFailed() was emitted: no more attempts.
+    sim::HudFonts hudFonts_;
+    graphics::Overlay overlay_;
     Keys keys_;
     bool captured_ = false;
     QPoint lastMouse_;
@@ -163,8 +195,8 @@ private:
     QElapsedTimer exposureClock_;
     QElapsedTimer reloadClock_;
     bool slowFramePending_ = false;
-    bool statsPending_ = false;         // statsUpdated() is due (sent between frames).
-    bool contextSwitchLogged_ = false;  // The context was found switched in paintGL().
+    bool framePending_ = false;  // A frame is requested (requestUpdate() or queued).
+    bool statsPending_ = false;  // statsUpdated() is due (sent between frames).
     double animationTime_ = 0.0;
     int framesSinceStats_ = 0;
     double fps_ = 0.0;

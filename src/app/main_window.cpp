@@ -160,9 +160,15 @@ void MainWindow::changeEvent(QEvent* event) {
 }
 
 void MainWindow::createViewport() {
-    viewport_ = new Viewport(scene_, simulation_, this);
+    // The 3D view is a native window with its own OpenGL context, embedded as the central
+    // widget: Qt composes nothing in OpenGL, the HUD is drawn in the view's context.
+    viewport_ = new Viewport(scene_, simulation_);
     viewport_->setObjectName(QStringLiteral("Viewport"));
-    setCentralWidget(viewport_);
+    viewportWidget_ = QWidget::createWindowContainer(viewport_, this);
+    viewportWidget_->setObjectName(QStringLiteral("ViewportContainer"));
+    viewportWidget_->setMinimumSize(320, 240);
+    viewportWidget_->setFocusPolicy(Qt::StrongFocus);
+    setCentralWidget(viewportWidget_);
     connect(viewport_, &Viewport::glReady, this, &MainWindow::onGlReady);
     // Queued: the error dialog must not be opened from inside initializeGL() (FR-GFX-01).
     connect(viewport_, &Viewport::glFailed, this, &MainWindow::onGlFailed, Qt::QueuedConnection);
@@ -333,7 +339,7 @@ void MainWindow::createMenus() {
     retryMissionAction_ = missionsMenu->addAction(tr("Re&try Mission"), this, [this] {
         closeDebrief();
         simulation_->retryMission();
-        viewport_->setFocus();
+        viewportWidget_->setFocus();
     });
     abortMissionAction_ = missionsMenu->addAction(tr("&Abort Mission"), simulation_,
                                                   &SimulationController::abortMission);
@@ -673,7 +679,7 @@ common::Result<void> MainWindow::launchMission(const std::string& key, const QSt
     // Fly full view (FR-UI-04): the panel comes back after the mission.
     panelWasVisible_ = panelDock_->isVisible();
     panelDock_->hide();
-    viewport_->setFocus();
+    viewportWidget_->setFocus();
     if (!orthoWarnings.isEmpty()) {
         statusBar()->showMessage(
             tr("Orthophotos: %1").arg(orthoWarnings.join(QStringLiteral("; "))), 15000);
@@ -763,7 +769,7 @@ void MainWindow::showDebrief() {
         switch (choice) {
             case MissionDebriefDialog::Choice::Retry:
                 simulation_->retryMission();
-                viewport_->setFocus();
+                viewportWidget_->setFocus();
                 break;
             case MissionDebriefDialog::Choice::Next:
                 endMission();

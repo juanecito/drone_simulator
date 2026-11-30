@@ -1221,7 +1221,7 @@ have keys `user.<slug of the name>`; built-in presets (`builtin.*`) are defined 
 ├──────────────────────────────────────────────┬───────────────────────┤
 │                                              │┌───┬───┬───┬───┬───┬─┐│
 │                                              ││Mis│Sim│Veh│Ter│Itm│…││
-│          3D Viewport (QOpenGLWidget)         │└───┴───┴───┴───┴───┴─┘│
+│      3D Viewport (QWindow, own GL context)   │└───┴───┴───┴───┴───┴─┘│
 │     Terrain + Sky + Items + Drone + HUD      │                       │
 │                                              │   Active tab content  │
 │                                              │                       │
@@ -1391,13 +1391,13 @@ manager hands the focus back and forth).
 | `ds_missions` | static lib | ds_common (incl. its JSON Schema validator), ds_geo, ds_astro, ds_terrain, ds_items, ds_physics |
 | `ds_graphics` | static lib | ds_common, ds_geo, ds_astro, glad, OpenGL::GL |
 | `ds_sim` | static lib | all of the above (Qt only transitively via ds_storage) |
-| `drone_simulator` | executable | ds_sim, Qt6::Widgets, Qt6::OpenGLWidgets |
+| `drone_simulator` | executable | ds_sim, Qt6::Widgets |
 | `unit_tests` | executable | Core libs, GTest |
 | `integration_tests` | executable | Core libs, GTest (+ Qt6::Test for GUI smoke tests) |
 | `docs` | custom | Doxygen |
 
-- System dependencies (`find_package`): Qt6 (`Core`, `Sql`, `Gui`, `Widgets`,
-  `OpenGLWidgets`, `Test`), OpenGL, **GDAL ≥ 3.6** (brings PROJ), **LASzip ≥ 3.4** (LAZ; PDAL is not packaged in Debian 13, see the M4 notes), **libcurl**, **SDL3**,
+- System dependencies (`find_package`): Qt6 (`Core`, `Sql`, `Gui`, `Widgets`; `OpenGL` and
+  `Test` for the tests), OpenGL, **FreeType ≥ 2.11** (HUD glyphs as signed distance fields), **GDAL ≥ 3.6** (brings PROJ), **LASzip ≥ 3.4** (LAZ; PDAL is not packaged in Debian 13, see the M4 notes), **libcurl**, **SDL3**,
   **Assimp ≥ 5.2** (glTF 2.0 / OBJ model files, FR-GFX-12);
   QtKeychain (app layer, for the OS keyring).
   SQLite comes with Qt's `QSQLITE` driver plugin. glm, GoogleTest and nlohmann/json via
@@ -2792,7 +2792,7 @@ distributed, and a few areas need care (below).
 
 | Component | License | Compatible with MIT project? | Conditions / notes |
 |-----------|---------|------------------------------|--------------------|
-| Qt 6 `Core`, `Gui`, `Widgets`, `OpenGLWidgets`, `Sql`, `Test` (all in qtbase) | LGPLv3 (or GPL / commercial) | **Yes**, with conditions | **Link Qt dynamically.** With the `.deb` (§7.1) Qt is a Debian dependency, not shipped by us, so Debian already meets these obligations. If we ever bundle Qt: ship the Qt license texts, state that Qt is used under LGPLv3, provide (or point to) the Qt source used, and let users replace the Qt libraries (`.so`/`.dll` files are enough). Don't statically link Qt or modify it without publishing those changes. `Qt6::Test` is only used by tests, which aren't shipped. |
+| Qt 6 `Core`, `Gui`, `Widgets`, `OpenGL`, `Sql`, `Test` (all in qtbase) | LGPLv3 (or GPL / commercial) | **Yes**, with conditions | **Link Qt dynamically.** With the `.deb` (§7.1) Qt is a Debian dependency, not shipped by us, so Debian already meets these obligations. If we ever bundle Qt: ship the Qt license texts, state that Qt is used under LGPLv3, provide (or point to) the Qt source used, and let users replace the Qt libraries (`.so`/`.dll` files are enough). Don't statically link Qt or modify it without publishing those changes. `Qt6::Test` is only used by tests, which aren't shipped. |
 | Qt add-on modules: **Qt Charts**, Qt Data Visualization, Qt Quick 3D, Qt Virtual Keyboard… | **GPLv3 only** (open source) | **No** | **Must not be used.** Using them would force the distributed program under GPLv3. |
 | SQLite (inside Qt's `QSQLITE` plugin) | Public domain | Yes | None. |
 | GDAL + PROJ | MIT / X11 | Yes | Ship license texts. **Caveat:** distro builds of GDAL may link optional copyleft libraries (e.g. Poppler for the PDF driver is GPL). Source-only releases are unaffected. For **bundled binaries**, use a minimal GDAL build (GTiff/COG, SRTM, AAIGrid, HFA drivers; PROJ, libtiff, libgeotiff, zlib, libdeflate/zstd), all permissive. |
@@ -2807,6 +2807,7 @@ distributed, and a few areas need care (below).
 | PDAL | BSD-3-Clause | Yes | Debian dependency; ship notice if ever bundled. |
 | LASzip / laz-perf (via PDAL) | Apache-2.0 | Yes | Not used directly. LAStools/LASlib is **not** used (parts are proprietary or LGPL). |
 | libcurl | curl licence (MIT/X-style) | Yes | Ship notice. |
+| FreeType 2 | FreeType License (FTL, BSD-style; or GPLv2) | Yes, under the FTL | Credit "Portions of this software are copyright © The FreeType Project" in the documentation (THIRD_PARTY_NOTICES.md). |
 | OpenSSL 3 / GnuTLS (TLS for libcurl) | Apache-2.0 / LGPL-2.1+ | Yes | Use the system library (dynamic). If bundling, OpenSSL 3 is simplest (Apache-2.0); GnuTLS needs LGPL compliance like Qt. |
 | QtKeychain | BSD-3-Clause | Yes | Ship notice. |
 | cpp-httplib | MIT | Yes | Tests only. |

@@ -15,7 +15,6 @@ add_library(ds_app_ui STATIC
     data_services.cpp
     environment_panel.cpp
     history_panel.cpp
-    hud_painter.cpp
     scene_config.cpp
     scene_controller.cpp
     terrain_panel.cpp
@@ -45,7 +44,6 @@ add_library(ds_app_ui STATIC
     include/ds/app/data_services.hpp
     include/ds/app/environment_panel.hpp
     include/ds/app/history_panel.hpp
-    include/ds/app/hud_painter.hpp
     include/ds/app/scene_config.hpp
     include/ds/app/scene_controller.hpp
     include/ds/app/terrain_panel.hpp
@@ -85,9 +83,7 @@ target_link_libraries(ds_app_ui PUBLIC
     ds::items
     ds::missions
     ds::sim
-    Qt6::Widgets
-    Qt6::OpenGL
-    Qt6::OpenGLWidgets)
+    Qt6::Widgets)
 target_link_libraries(ds_app_ui PRIVATE Qt6Keychain::Qt6Keychain)
 target_compile_definitions(ds_app_ui PRIVATE
     DS_SOURCE_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")

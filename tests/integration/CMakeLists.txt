@@ -19,7 +19,7 @@ endif()
 function(ds_add_integration_test target)
     cmake_parse_arguments(ARG "FORCE_OFFSCREEN" "" "SOURCES" ${ARGN})
     add_executable(${target} test_main.cpp ${ARG_SOURCES})
-    target_link_libraries(${target} PRIVATE GTest::gtest ds::app_ui ds::graphics ds::storage Qt6::Test
+    target_link_libraries(${target} PRIVATE GTest::gtest ds::app_ui ds::graphics ds::storage Qt6::Test Qt6::OpenGL
                                             GDAL::GDAL)
     target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
     if(ARG_FORCE_OFFSCREEN)
@@ -36,7 +36,8 @@ ds_add_integration_test(ds_gui_tests FORCE_OFFSCREEN SOURCES main_window_test.cp
     scene_panels_test.cpp simulation_panels_test.cpp missions_panel_test.cpp
     mission_pack_test.cpp history_test.cpp)
 target_compile_definitions(ds_gui_tests PRIVATE DS_TEST_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
-ds_add_integration_test(ds_gl_tests SOURCES opengl_test.cpp scene_render_test.cpp)
+ds_add_integration_test(ds_gl_tests SOURCES opengl_test.cpp scene_render_test.cpp
+    hud_overlay_test.cpp)
 target_link_libraries(ds_gl_tests PRIVATE ds::terrain ds::astro)
 target_compile_definitions(ds_gl_tests PRIVATE DS_TEST_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 ds_add_integration_test(ds_storage_integration_tests FORCE_OFFSCREEN SOURCES storage_files_test.cpp

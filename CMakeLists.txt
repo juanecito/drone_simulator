@@ -48,7 +48,7 @@ set(CMAKE_INSTALL_RPATH "$ORIGIN/../${DS_INSTALL_LIBDIR}")
 # ---------------------------------------------------------------------------
 # Dependencies
 # ---------------------------------------------------------------------------
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets OpenGL OpenGLWidgets Sql)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets OpenGL Sql)
 find_package(OpenGL REQUIRED COMPONENTS OpenGL)
 
 add_subdirectory(third_party/glad)

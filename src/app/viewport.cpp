@@ -6,22 +6,24 @@
 #include <QApplication>
 #include <QCursor>
 #include <QDateTime>
+#include <QExposeEvent>
 #include <QFileDialog>
-#include <QFont>
-#include <QFontMetricsF>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QOffscreenSurface>
 #include <QOpenGLContext>
-#include <QPainter>
+#include <QPlatformSurfaceEvent>
+#include <QScreen>
+#include <QSurfaceFormat>
 #include <QTimer>
 #include <QWheelEvent>
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <utility>
 
 #include "ds/app/asset_paths.hpp"
-#include "ds/app/hud_painter.hpp"
 #include "ds/app/scene_controller.hpp"
 #include "ds/app/simulation_controller.hpp"
 #include "ds/common/log.hpp"
@@ -61,63 +63,85 @@ constexpr bool kHotReload = true;  // FR-GFX-04: shader hot reload in Debug buil
 
 }  // namespace
 
-Viewport::Viewport(SceneController* scene, SimulationController* simulation, QWidget* parent)
-    : QOpenGLWidget(parent),
+Viewport::Viewport(SceneController* scene, SimulationController* simulation, QWindow* parent)
+    : QWindow(parent),
       scene_(scene),
       simulation_(scene != nullptr ? simulation : nullptr),
       renderer_(std::make_unique<graphics::Renderer>()) {
-    setMinimumSize(320, 240);
-    setFocusPolicy(Qt::StrongFocus);
+    setSurfaceType(QSurface::OpenGLSurface);
+    setFormat(QSurfaceFormat::defaultFormat());
+    setMinimumSize(QSize(320, 240));
+    // The HUD font: glyphs are rasterised on the CPU as they are needed.
+    if (scene_ != nullptr) {
+        const std::vector<std::filesystem::path> fallbacks = sim::systemFallbackFonts();
+        if (auto fonts = sim::loadHudFonts(findAssetDirectory() / "fonts", fallbacks)) {
+            hudFonts_ = std::move(*fonts);
+        } else {
+            log::warn("{}; the HUD is drawn without text", fonts.error().message);
+        }
+        overlay_.setAtlas(hudFonts_.atlas.get());
+    }
     // The first frame shows the vehicle where the simulation has it.
     QMetaObject::invokeMethod(this, &Viewport::advanceSimulation, Qt::QueuedConnection);
 }
 
 Viewport::~Viewport() {
     // GL resources owned by the renderer must be released with the context current.
-    if (QOpenGLContext* glContext = context()) {
-        // ~QOpenGLWidget destroys the context after this object is gone: no callback then.
-        disconnect(glContext, &QOpenGLContext::aboutToBeDestroyed, this, &Viewport::releaseGl);
-        makeCurrent();
-        renderer_.reset();
-        doneCurrent();
-    }
+    releaseGl();
 }
 
 void Viewport::releaseGl() {
-    // The context is about to be destroyed (Qt replaces it when the window's graphics device
-    // is lost or the widget changes window). Its objects are deleted while it can still be
-    // made current; initializeGL() then rebuilds them in the new context.
-    makeCurrent();
-    renderer_->releaseResources();
-    doneCurrent();
-    log::info("OpenGL context replaced; renderer resources released");
+    if (context_ == nullptr || !renderer_->isInitialized()) {
+        return;
+    }
+    // The window surface may already be gone: any surface of the same format will do.
+    if (handle() != nullptr && context_->makeCurrent(this)) {
+        renderer_->releaseResources();
+        context_->doneCurrent();
+        return;
+    }
+    QOffscreenSurface surface;
+    surface.setFormat(context_->format());
+    surface.create();
+    if (context_->makeCurrent(&surface)) {
+        renderer_->releaseResources();
+        context_->doneCurrent();
+    }
 }
 
 void Viewport::setRenderSettings(const graphics::RenderSettings& settings) {
     renderer_->setSettings(settings);
 }
 
-void Viewport::initializeGL() {
-    QOpenGLContext* glContext = context();
-    if (glContext == nullptr || !glContext->isValid()) {
-        const QString message =
-            tr("Could not create an OpenGL context. Drone Simulator needs OpenGL %1.%2 (core "
-               "profile) or newer; check that the graphics driver is installed.")
-                .arg(graphics::Renderer::kRequiredMajor)
-                .arg(graphics::Renderer::kRequiredMinor);
+bool Viewport::initializeGl() {
+    if (glFailed_) {
+        return false;
+    }
+    const auto fail = [this](const QString& message) {
         log::error("{}", message.toStdString());
+        glFailed_ = true;
+        glUsable_ = false;
         emit glFailed(message);
-        return;
+        return false;
+    };
+    if (context_ == nullptr) {
+        context_ = std::make_unique<QOpenGLContext>();
+        context_->setFormat(requestedFormat());
+        if (!context_->create() || !context_->makeCurrent(this)) {
+            context_.reset();
+            return fail(tr("Could not create an OpenGL context. Drone Simulator needs OpenGL "
+                           "%1.%2 (core profile) or newer; check that the graphics driver is "
+                           "installed.")
+                            .arg(graphics::Renderer::kRequiredMajor)
+                            .arg(graphics::Renderer::kRequiredMinor));
+        }
+    } else if (!context_->makeCurrent(this)) {
+        return false;
     }
 
-    // Direct connection: the slot makes the dying context current (Qt's documented pattern).
-    connect(glContext, &QOpenGLContext::aboutToBeDestroyed, this, &Viewport::releaseGl,
-            static_cast<Qt::ConnectionType>(Qt::DirectConnection | Qt::UniqueConnection));
-    auto info = renderer_->initialize(&resolveGlFunction, glContext);
+    auto info = renderer_->initialize(&resolveGlFunction, context_.get());
     if (!info) {
-        log::error("OpenGL initialisation failed: {}", info.error().message);
-        emit glFailed(QString::fromStdString(info.error().message));
-        return;
+        return fail(QString::fromStdString(info.error().message));
     }
     glInfo_ = *info;
 
@@ -126,15 +150,11 @@ void Viewport::initializeGL() {
         auto loaded = renderer_->loadResources({.shaderDirectory = assets / "shaders",
                                                 .moonTexture = assets / "sky" / "moon_albedo.pgm"});
         if (!loaded) {
-            log::error("{}", loaded.error().message);
-            emit glFailed(tr("The 3D view could not be set up:\n\n%1")
-                              .arg(QString::fromStdString(loaded.error().message)));
-            return;
+            return fail(tr("The 3D view could not be set up:\n\n%1")
+                            .arg(QString::fromStdString(loaded.error().message)));
         }
-        // Continuous rendering, paced by the buffer swap (V-Sync).
-        connect(this, &QOpenGLWidget::frameSwapped, this, &Viewport::scheduleFrame,
-                Qt::UniqueConnection);
     }
+    glUsable_ = true;
     clock_.start();
     statsClock_.start();
     exposureClock_.start();
@@ -143,30 +163,145 @@ void Viewport::initializeGL() {
                      .arg(info->major)
                      .arg(info->minor)
                      .arg(QString::fromStdString(info->renderer)));
+    return true;
+}
+
+bool Viewport::makeCurrent() {
+    if (context_ == nullptr || !glUsable_) {
+        return false;
+    }
+    // A lost graphics device (suspend/resume with the NVIDIA driver, a GPU reset) invalidates
+    // the context: start again with a new one.
+    if (!context_->isValid() || !context_->makeCurrent(this)) {
+        if (!context_->isValid()) {
+            log::warn("OpenGL context lost; creating a new one");
+            recreateContext();
+            return glUsable_ && context_ != nullptr && context_->makeCurrent(this);
+        }
+        return false;
+    }
+    return true;
+}
+
+void Viewport::recreateContext() {
+    releaseGl();
+    if (context_ != nullptr) {
+        context_.reset();
+    }
+    glUsable_ = false;
+    glInfo_.reset();
+    if (isExposed()) {
+        if (initializeGl()) {
+            log::info("OpenGL context recreated");
+            requestUpdate();
+            framePending_ = true;
+        }
+    }
+}
+
+bool Viewport::event(QEvent* event) {
+    switch (event->type()) {
+        case QEvent::UpdateRequest:
+            framePending_ = false;
+            renderNow();
+            return true;
+        case QEvent::PlatformSurface:
+            // The native window is about to be destroyed (the window is being re-parented or
+            // closed): its GL objects go first; the next exposure rebuilds them.
+            if (static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() ==
+                QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) {
+                releaseGl();
+                glUsable_ = false;
+            }
+            break;
+        default: break;
+    }
+    return QWindow::event(event);
+}
+
+void Viewport::exposeEvent(QExposeEvent* /*event*/) {
+    if (!isExposed()) {
+        return;
+    }
+    if (!glUsable_ && !initializeGl()) {
+        return;
+    }
+    renderNow();
+}
+
+graphics::FrameTarget Viewport::renderFrame() {
+    const qreal ratio = devicePixelRatio();
+    const graphics::FrameTarget target{
+        .framebuffer = context_->defaultFramebufferObject(),
+        .width = toDevicePixels(width(), ratio),
+        .height = toDevicePixels(height(), ratio),
+    };
+    if (scene_ == nullptr || !renderer_->hasResources()) {
+        renderer_->renderFrame(target);
+    } else {
+        renderScene(target);
+    }
+    return target;
+}
+
+void Viewport::renderNow() {
+    if (!isExposed() || !makeCurrent()) {
+        return;
+    }
+    renderFrame();
+    context_->swapBuffers(this);
+    // Current only while drawing: the GUI thread's other work never runs with it current.
+    context_->doneCurrent();
+    if (scene_ != nullptr) {
+        scheduleFrame();  // Continuous rendering, paced by the buffer swap (V-Sync).
+    }
+}
+
+QImage Viewport::grabFramebuffer() {
+    if (!isExposed() || !makeCurrent()) {
+        return {};
+    }
+    const graphics::FrameTarget target = renderFrame();
+    const graphics::RgbaImage pixels = renderer_->readPixels(target);
+    context_->swapBuffers(this);
+    context_->doneCurrent();
+    QImage image(pixels.width, pixels.height, QImage::Format_RGBA8888);
+    for (int y = 0; y < pixels.height; ++y) {
+        std::memcpy(image.scanLine(y),
+                    pixels.pixels.data() +
+                        static_cast<std::size_t>(y) * static_cast<std::size_t>(pixels.width) * 4,
+                    static_cast<std::size_t>(pixels.width) * 4);
+    }
+    image.setDevicePixelRatio(devicePixelRatio());
+    return image;
 }
 
 void Viewport::scheduleFrame() {
+    if (framePending_) {
+        return;
+    }
     // A native file dialog (the GTK file chooser on GNOME) runs its own GLib loop and draws
-    // only when Qt has no posted events left. A repaint posted after every swap would starve
-    // it: the dialog never appears and the application looks frozen. Repaint slowly instead.
+    // only when Qt has no posted events left. A frame posted after every swap would starve
+    // it: the dialog never appears and the application looks frozen. Render slowly instead.
     if (qobject_cast<QFileDialog*>(QApplication::activeModalWidget()) != nullptr) {
         if (!slowFramePending_) {
             slowFramePending_ = true;
             QTimer::singleShot(kDialogFrameMs, this, [this] {
                 slowFramePending_ = false;
                 advanceSimulation();
-                update();
+                framePending_ = true;
+                requestUpdate();
             });
         }
         return;
     }
-    // The swap is signalled while Qt flushes the window: the simulation goes on from the
-    // event loop.
+    // The simulation goes on from the event loop, between frames.
+    framePending_ = true;
     QMetaObject::invokeMethod(
         this,
         [this] {
             advanceSimulation();
-            update();
+            requestUpdate();
         },
         Qt::QueuedConnection);
 }
@@ -184,20 +319,6 @@ void Viewport::advanceSimulation() {
     if (std::exchange(statsPending_, false)) {
         emit statsUpdated();
     }
-}
-
-void Viewport::paintGL() {
-    const qreal ratio = devicePixelRatioF();
-    const graphics::FrameTarget target{
-        .framebuffer = defaultFramebufferObject(),
-        .width = toDevicePixels(width(), ratio),
-        .height = toDevicePixels(height(), ratio),
-    };
-    if (scene_ == nullptr || !renderer_->hasResources()) {
-        renderer_->renderFrame(target);
-        return;
-    }
-    renderScene(target);
 }
 
 void Viewport::renderScene(const graphics::FrameTarget& target) {
@@ -265,26 +386,13 @@ void Viewport::renderScene(const graphics::FrameTarget& target) {
         frame.objects = sim->drawItems();
         frame.lights = sim->lights();
     }
-    // Nothing above may repaint a widget at once, which makes Qt's window context current:
-    // drawn on in that context, the frame crashed the NVIDIA driver (its vertex arrays are not
-    // ours). Should it happen again, ours is made current again.
-    if (QOpenGLContext::currentContext() != context()) {
-        if (!std::exchange(contextSwitchLogged_, true)) {
-            log::warn("Another OpenGL context became current while painting the 3D view");
-        }
-        makeCurrent();
-    }
     renderer_->renderFrame(target, frame);
     if (sim != nullptr && chaseInsetRects()) {
         renderInsets(*sim, target, frame);
     }
     lastCamera_ = camera;
-    if (sim != nullptr && vehicleView) {
-        paintHud(*sim);
-    } else if (sim != nullptr) {
-        paintFreeCompass(*sim, camera);
-    }
-    paintAttribution();
+    drawOverlay(sim, camera);
+    renderer_->renderOverlay(target, overlay_);
 
     ++framesSinceStats_;
     if (exposureClock_.elapsed() >= 500) {
@@ -387,7 +495,7 @@ void Viewport::keyPressEvent(QKeyEvent* event) {
     }
     if (event->isAutoRepeat()) {
         // Held keys stay held; swallow the repeats of keys we handle.
-        QOpenGLWidget::keyPressEvent(event);
+        QWindow::keyPressEvent(event);
         return;
     }
     if (SimulationController* const sim = simulation_.data()) {
@@ -403,13 +511,13 @@ void Viewport::keyPressEvent(QKeyEvent* event) {
         }
     }
     if (!setKey(event->key(), true)) {
-        QOpenGLWidget::keyPressEvent(event);
+        QWindow::keyPressEvent(event);
     }
 }
 
 void Viewport::keyReleaseEvent(QKeyEvent* event) {
     if (event->isAutoRepeat()) {
-        QOpenGLWidget::keyReleaseEvent(event);
+        QWindow::keyReleaseEvent(event);
         return;
     }
     // Releases always clear both sets (the view may have changed while the key was held).
@@ -417,7 +525,7 @@ void Viewport::keyReleaseEvent(QKeyEvent* event) {
     const bool flight = sim != nullptr && flightKey(*sim, event->key(), false);
     const bool camera = setKey(event->key(), false);
     if (!flight && !camera) {
-        QOpenGLWidget::keyReleaseEvent(event);
+        QWindow::keyReleaseEvent(event);
     }
 }
 
@@ -427,7 +535,7 @@ std::optional<std::array<QRectF, 2>> Viewport::chaseInsetRects() const {
         height() < 240 || (!insetShown_[0] && !insetShown_[1])) {
         return std::nullopt;
     }
-    const double scale = std::clamp(static_cast<double>(height()) / 720.0, 0.8, 2.0);
+    const double scale = hudScale();
     const double margin = 12.0 * scale;
     double w = kInsetWidthFraction * width();
     double h = w / kInsetAspect;
@@ -441,12 +549,12 @@ std::optional<std::array<QRectF, 2>> Viewport::chaseInsetRects() const {
 
 void Viewport::setChaseInsetsShown(bool top, bool behind) {
     insetShown_ = {top, behind};
-    update();
+    requestUpdate();
 }
 
 void Viewport::renderInsets(const SimulationController& sim, const graphics::FrameTarget& target,
                             const graphics::FrameInput& main) {
-    const qreal ratio = devicePixelRatioF();
+    const qreal ratio = devicePixelRatio();
     const auto rects = *chaseInsetRects();
     const auto cameras = sim.chaseInsetCameras(rects[0].width() / rects[0].height());
     insetCameras_ = cameras;
@@ -470,13 +578,46 @@ void Viewport::renderInsets(const SimulationController& sim, const graphics::Fra
     }
 }
 
-void Viewport::paintHud(const SimulationController& sim) {
-    QPainter painter(this);
+double Viewport::hudScale() const noexcept {
+    return std::clamp(static_cast<double>(height()) / 720.0, 0.8, 2.0);
+}
+
+void Viewport::drawOverlay(const SimulationController* sim, const graphics::Camera& camera) {
+    overlay_.reset(width(), height(), devicePixelRatio());
+    const double scale = hudScale();
+    const double pixelsPerPoint =
+        (screen() != nullptr ? screen()->logicalDotsPerInchY() : 96.0) / 72.0;
+    if (sim != nullptr && sim->vehicleView()) {
+        drawHud(*sim, scale);
+    } else if (sim != nullptr) {
+        // Free camera: only the compass, with the drone's heading and the camera's
+        // (FR-GFX-14b).
+        const sim::HudTypeface& face = hudFonts_.face;
+        const double px = sim::hudFontPx(face, 10.0 * scale, pixelsPerPoint);
+        const double radius = sim::compassRadius(scale);
+        const double margin = 12.0 * scale;
+        const double line = sim::hudLineHeight(overlay_, face, px);
+        sim::drawCompass(overlay_, face, {0.5 * width(), height() - margin - line - 4.0 - radius},
+                         radius, px, sim->hud().compass,
+                         common::normalizeDegrees(common::radToDeg(camera.yawRad)));
+    }
+    // The data attribution of the visible terrain (FR-TER-O13, FR-TER-F10), bottom right.
+    sim::drawAttribution(overlay_, scene_->attribution(), scale, pixelsPerPoint);
+}
+
+namespace {
+
+graphics::Rect toRect(const QRectF& r) { return {r.x(), r.y(), r.width(), r.height()}; }
+
+}  // namespace
+
+void Viewport::drawHud(const SimulationController& sim, double scale) {
     const qint64 ms = QDateTime::currentMSecsSinceEpoch();
-    HudPaintOptions options;
+    sim::HudOverlayOptions options;
     options.horizon = sim.cameraMode() == graphics::CameraMode::Fpv;
     options.blinkOn = (ms / 500) % 2 == 0;
-    options.scale = std::clamp(static_cast<double>(height()) / 720.0, 0.8, 2.0);
+    options.scale = scale;
+    options.pixelsPerPoint = (screen() != nullptr ? screen()->logicalDotsPerInchY() : 96.0) / 72.0;
     options.camera = &lastCamera_;
     const auto insets = chaseInsetRects();
     if (insets) {
@@ -484,64 +625,31 @@ void Viewport::paintHud(const SimulationController& sim) {
         options.bottomReservedLeft = insetShown_[0] ? reserved : 0.0;
         options.bottomReservedRight = insetShown_[1] ? reserved : 0.0;
     }
-    ds::app::paintHud(painter, rect(), sim.hud(), options);
+    const sim::HudTypeface& face = hudFonts_.face;
+    sim::drawHud(overlay_, face,
+                 {0.0, 0.0, static_cast<double>(width()), static_cast<double>(height())}, sim.hud(),
+                 options);
     if (insets && insetShown_[0]) {
         // The vehicle is small seen from above: mark it with its heading.
+        const graphics::Rect top = toRect((*insets)[0]);
         const graphics::VehiclePose& pose = sim.vehiclePose();
-        if (const auto at = projectToScreen(insetCameras_[0], (*insets)[0], pose.position);
-            at && (*insets)[0].contains(*at)) {
+        if (const auto at = sim::projectToScreen(insetCameras_[0], top, pose.position);
+            at && top.contains(*at)) {
             const glm::dvec3 nose = pose.orientation * glm::dvec3(1.0, 0.0, 0.0);
             if (std::hypot(nose.x, nose.z) > 1e-3) {
-                painter.save();
-                painter.setClipRect((*insets)[0]);
-                paintMapMarker(painter, *at, common::radToDeg(std::atan2(nose.x, -nose.z)),
-                               options.scale);
-                painter.restore();
+                overlay_.setClip(top);
+                sim::drawMapMarker(overlay_, *at, common::radToDeg(std::atan2(nose.x, -nose.z)),
+                                   options.scale);
+                overlay_.setClip(std::nullopt);
             }
         }
-        paintInsetFrame(painter, (*insets)[0], tr("Top · N↑"), options.scale);
+        sim::drawInsetFrame(overlay_, face, top, tr("Top · N↑").toStdString(), options.scale,
+                            options.pixelsPerPoint);
     }
     if (insets && insetShown_[1]) {
-        paintInsetFrame(painter, (*insets)[1], tr("Behind"), options.scale);
+        sim::drawInsetFrame(overlay_, face, toRect((*insets)[1]), tr("Behind").toStdString(),
+                            options.scale, options.pixelsPerPoint);
     }
-}
-
-void Viewport::paintAttribution() {
-    // The data attribution of the visible terrain (FR-TER-O13, FR-TER-F10), bottom right.
-    const QString text = QString::fromStdString(scene_->attribution());
-    if (text.isEmpty()) {
-        return;
-    }
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::TextAntialiasing, true);
-    const double scale = std::clamp(static_cast<double>(height()) / 720.0, 0.8, 2.0);
-    QFont font = painter.font();
-    font.setPointSizeF(7.5 * scale);
-    painter.setFont(font);
-    const QFontMetricsF metrics(font);
-    const double margin = 4.0 * scale;
-    const QString shown = metrics.elidedText(text, Qt::ElideRight, 0.6 * width());
-    const QSizeF size(metrics.horizontalAdvance(shown) + 2.0 * margin,
-                      metrics.height() + 0.5 * margin);
-    const QRectF box(width() - size.width(), height() - size.height(), size.width(), size.height());
-    painter.fillRect(box, QColor(0, 0, 0, 110));
-    painter.setPen(QColor(235, 235, 235));
-    painter.drawText(box, Qt::AlignCenter, shown);
-}
-
-void Viewport::paintFreeCompass(const SimulationController& sim, const graphics::Camera& camera) {
-    // Free camera: only the compass, with the drone's heading and the camera's (FR-GFX-14b).
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::TextAntialiasing, true);
-    const double scale = std::clamp(static_cast<double>(height()) / 720.0, 0.8, 2.0);
-    const QFont font = hudFont(10.0 * scale);
-    painter.setFont(font);
-    const double radius = compassRadius(scale);
-    const double margin = 12.0 * scale;
-    const double line = hudLineHeight(font);
-    const QPointF centre(0.5 * width(), height() - margin - line - 4.0 - radius);
-    paintCompass(painter, centre, radius, sim.hud().compass,
-                 common::normalizeDegrees(common::radToDeg(camera.yawRad)));
 }
 
 void Viewport::captureMouse() {
@@ -549,10 +657,9 @@ void Viewport::captureMouse() {
         return;
     }
     captured_ = true;
-    setMouseTracking(true);
     setCursor(Qt::BlankCursor);
-    grabMouse();
-    grabKeyboard();
+    setMouseGrabEnabled(true);
+    setKeyboardGrabEnabled(true);
     lastMouse_ = mapFromGlobal(QCursor::pos());
     emit mouseCaptureChanged(true);
 }
@@ -562,27 +669,26 @@ void Viewport::releaseMouse() {
         return;
     }
     captured_ = false;
-    QWidget::releaseMouse();
-    releaseKeyboard();
-    setMouseTracking(false);
+    setMouseGrabEnabled(false);
+    setKeyboardGrabEnabled(false);
     unsetCursor();
     keys_ = {};
     emit mouseCaptureChanged(false);
 }
 
 void Viewport::mousePressEvent(QMouseEvent* event) {
-    setFocus(Qt::MouseFocusReason);
+    requestActivate();
     const SimulationController* const sim = simulation_.data();
     const bool vehicleView = sim != nullptr && sim->vehicleView();
     if (event->button() == Qt::LeftButton && scene_ != nullptr && !vehicleView) {
         captureMouse();
     }
-    QOpenGLWidget::mousePressEvent(event);
+    QWindow::mousePressEvent(event);
 }
 
 void Viewport::mouseMoveEvent(QMouseEvent* event) {
     if (!captured_) {
-        QOpenGLWidget::mouseMoveEvent(event);
+        QWindow::mouseMoveEvent(event);
         return;
     }
     const QPoint pos = event->position().toPoint();
@@ -592,9 +698,10 @@ void Viewport::mouseMoveEvent(QMouseEvent* event) {
     lastMouse_ = pos;
     // Re-centre near the edges so the pointer never stops at the screen border (platforms
     // that forbid warping, such as Wayland, simply keep the relative motion).
-    const QRect inner = rect().adjusted(width() / 4, height() / 4, -width() / 4, -height() / 4);
+    const QRect area(QPoint(0, 0), size());
+    const QRect inner = area.adjusted(width() / 4, height() / 4, -width() / 4, -height() / 4);
     if (!inner.contains(pos)) {
-        const QPoint centre = rect().center();
+        const QPoint centre = area.center();
         QCursor::setPos(mapToGlobal(centre));
         lastMouse_ = centre;
     }
@@ -615,7 +722,7 @@ void Viewport::focusOutEvent(QFocusEvent* event) {
         flightKeys_ = 0;
         sim->setFlightKeys(0);
     }
-    QOpenGLWidget::focusOutEvent(event);
+    QWindow::focusOutEvent(event);
 }
 
 }  // namespace ds::app

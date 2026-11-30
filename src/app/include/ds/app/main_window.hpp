@@ -75,6 +75,8 @@ public:
 
     /// @brief The 3D viewport (central widget).
     [[nodiscard]] Viewport* viewport() const noexcept { return viewport_; }
+    /// @brief The widget that embeds the viewport window (the central widget).
+    [[nodiscard]] QWidget* viewportWidget() const noexcept { return viewportWidget_; }
     /// @brief The free-mode scene (terrain, time, camera).
     [[nodiscard]] SceneController* scene() const noexcept { return scene_; }
     /// @brief The mission list shown in the Missions tab.
@@ -158,6 +160,7 @@ private:
     MissionsController* missions_ = nullptr;
     DataServices* data_ = nullptr;
     Viewport* viewport_ = nullptr;
+    QWidget* viewportWidget_ = nullptr;  // Container of viewport_.
     EnvironmentPanel* environmentPanel_ = nullptr;
     HistoryPanel* historyPanel_ = nullptr;
     MissionsPanel* missionsPanel_ = nullptr;

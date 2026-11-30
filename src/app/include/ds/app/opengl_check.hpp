@@ -15,8 +15,8 @@ namespace ds::app {
 
 /// @brief Creates a throw-away context with `QSurfaceFormat::defaultFormat()` on an offscreen
 /// surface and checks, by querying the context itself, that it is OpenGL 4.5 (or newer) core.
-/// @details Needed because `QOpenGLWidget` never calls `initializeGL()` when context creation
-/// fails, so the viewport alone cannot report that case. Requires a `QGuiApplication`.
+/// @details Run before the main window is shown, so that a missing or too old OpenGL is
+/// reported with a clear message before any window appears. Requires a `QGuiApplication`.
 /// @return Nothing on success, or an error whose message is meant for the user.
 [[nodiscard]] std::expected<void, common::Error> checkOpenGlContext();
 

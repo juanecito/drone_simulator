@@ -49,6 +49,9 @@ void setDefaultSurfaceFormat(bool debugContext) {
     // No multisampling here: the renderer draws into its own multisampled HDR target and
     // only writes the tone-mapped result to the window (FR-GFX-15).
     format.setSamples(0);
+    // A lost graphics device (GPU reset, suspend/resume) then makes the context invalid, and
+    // the viewport replaces it (Viewport::recreateContext()).
+    format.setOption(QSurfaceFormat::ResetNotification);
     if (debugContext) {
         format.setOption(QSurfaceFormat::DebugContext);
     }
