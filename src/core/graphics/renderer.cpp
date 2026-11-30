@@ -478,6 +478,10 @@ struct Renderer::Impl {
     gl::Buffer frameUbo;
     gl::Buffer atmosphereUbo;
     gl::Buffer exposureSsbo;
+    // readExposure() copies the header here (host memory, mapped for good) and reads it from
+    // the mapping: reading the SSBO itself would make the driver move it out of video memory.
+    gl::Buffer exposureReadback;
+    const ExposureHeader* exposureMapped = nullptr;
     gl::Buffer starsSsbo;
     GLsizei starCount = 0;
     std::uint64_t starsVersion = ~std::uint64_t{0};
@@ -735,6 +739,12 @@ common::Result<void> Renderer::loadResources(const RendererResources& resources)
     std::memcpy(exposureInit.data(), &header, sizeof(header));
     impl->exposureSsbo =
         gl::createBuffer(kExposureBufferSize, exposureInit.data(), GL_DYNAMIC_STORAGE_BIT);
+    constexpr GLbitfield kReadbackFlags =
+        GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT | GL_CLIENT_STORAGE_BIT;
+    impl->exposureReadback = gl::createBuffer(sizeof(ExposureHeader), nullptr, kReadbackFlags);
+    impl->exposureMapped = static_cast<const ExposureHeader*>(
+        glMapNamedBufferRange(impl->exposureReadback.id(), 0, sizeof(ExposureHeader),
+                              GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT));
     impl->emptyVao = gl::createVertexArray();
 
     // TerrainVertex: float height; u16 u, v; snorm16×2 normal; unorm8×4 material.
@@ -867,8 +877,24 @@ ExposureReadout Renderer::readExposure() const {
     if (impl_ == nullptr) {
         return {};
     }
+    const Impl& r = *impl_;
     ExposureHeader header{};
-    glGetNamedBufferSubData(impl_->exposureSsbo.id(), 0, sizeof(header), &header);
+    if (r.exposureMapped == nullptr) {
+        glGetNamedBufferSubData(r.exposureSsbo.id(), 0, sizeof(header), &header);
+        return {.ev100 = header.ev100, .averageLuminance = header.avgLuminance};
+    }
+    // GPU-side copy, then wait for it: the SSBO stays in video memory.
+    glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+    glCopyNamedBufferSubData(r.exposureSsbo.id(), r.exposureReadback.id(), 0, 0,
+                             sizeof(ExposureHeader));
+    GLsync fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    constexpr GLuint64 kTimeoutNs = 1'000'000'000;
+    const GLenum waited = glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, kTimeoutNs);
+    glDeleteSync(fence);
+    if (waited == GL_TIMEOUT_EXPIRED || waited == GL_WAIT_FAILED) {
+        return {};
+    }
+    std::memcpy(&header, r.exposureMapped, sizeof(header));
     return {.ev100 = header.ev100, .averageLuminance = header.avgLuminance};
 }
 

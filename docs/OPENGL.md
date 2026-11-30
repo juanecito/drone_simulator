@@ -858,7 +858,7 @@ sequenceDiagram
     SS->>E: histogram (10 %..98 % average)
     E->>E: target EV100, adapt with tau 0.6 s / 2.5 s<br/>(manual, or reset to estimate)
     E->>SS: e_ev100, e_exposure, clear histogram
-    SS-->>CPU: glGetNamedBufferSubData every 0.5 s<br/>(readExposure, for the status bar)
+    SS-->>CPU: copied to a mapped host buffer every 0.5 s<br/>(readExposure, for the status bar)
 ```
 
 Points to note:
@@ -992,9 +992,13 @@ storage buffers need an explicit `glMemoryBarrier` before something else reads t
 | before and after `exposure.comp` | `SHADER_STORAGE` | the next frame's shaders read the new `e_exposure` |
 | overlay resolve blit | `TEXTURE_FETCH` \| `FRAMEBUFFER` | the composite reads the resolved overlay |
 
-The CPU never waits for the GPU during a normal frame. The only synchronising call is
-`readExposure()` (`glGetNamedBufferSubData` on SSBO 0), made every 0.5 s to show the EV100
-in the interface (and `readPixels()`, used only by tests and `Viewport::grabFramebuffer()`).
+The CPU never waits for the GPU during a normal frame. The only synchronising calls are
+`readPixels()`, used only by tests and `Viewport::grabFramebuffer()`, and `readExposure()`,
+made every 0.5 s to show the EV100 in the interface. `readExposure()` copies the header of
+SSBO 0 into a small buffer in host memory (`GL_CLIENT_STORAGE_BIT`, persistently mapped),
+waits on a fence and reads the mapping. Reading the SSBO directly with
+`glGetNamedBufferSubData` would make the NVIDIA driver move it out of video memory (a "Buffer
+performance warning" in the debug log).
 Buffer swaps are paced by V-Sync: after `swapBuffers()` the viewport queues the next
 simulation step and `requestUpdate()`; the next frame is drawn on the `UpdateRequest` event
 (FRAME_PIPELINE §4).
