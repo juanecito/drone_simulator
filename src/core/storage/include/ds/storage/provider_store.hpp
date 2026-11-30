@@ -103,6 +103,8 @@ public:
     [[nodiscard]] StorageResult<void> remove(std::string_view provider, std::string_view key);
     /// @brief See net::CacheIndex::list().
     [[nodiscard]] StorageResult<std::vector<net::CacheEntry>> list(std::string_view provider);
+    /// @brief See net::CacheIndex::usage(): one aggregate query.
+    [[nodiscard]] StorageResult<std::vector<net::CacheUsage>> usage();
 
 private:
     DbConnection* connection_;
@@ -140,6 +142,7 @@ public:
                                               std::string_view key) override;
     [[nodiscard]] common::Result<std::vector<net::CacheEntry>> list(
         std::string_view provider) override;
+    [[nodiscard]] common::Result<std::vector<net::CacheUsage>> usage() override;
 
 private:
     StorageService* service_;

@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 #include "ds/app/data_services.hpp"
 
@@ -565,7 +566,7 @@ DataProvidersPanel::DataProvidersPanel(DataServices& services, QWidget* parent)
     refresh_->setInterval(3000);
     connect(refresh_, &QTimer::timeout, this, [this] {
         if (isVisible()) {
-            refresh();
+            refreshInBackground();
         }
     });
     refresh_->start();
@@ -749,13 +750,63 @@ void DataProvidersPanel::showSelected() {
     refresh();
 }
 
+struct DataProvidersPanel::Figures {
+    std::vector<net::CacheUsage> cache;
+    std::string providerKey;                 // Provider of usage ("" if none was selected).
+    std::optional<ProviderUsageInfo> usage;  // Of that provider.
+};
+
+DataProvidersPanel::~DataProvidersPanel() {
+    if (refreshThread_.joinable()) {
+        refreshThread_.join();
+    }
+}
+
+DataProvidersPanel::Figures DataProvidersPanel::readFigures(
+    DataServices& data, const std::optional<net::ProviderConfig>& provider) {
+    Figures f;
+    f.cache = data.cacheUsage();
+    if (provider) {
+        f.providerKey = provider->key;
+        f.usage = data.usage(*provider);
+    }
+    return f;
+}
+
 void DataProvidersPanel::refresh() {
-    updateCache();
     const net::ProviderConfig* p = selected();
-    if (p == nullptr) {
+    showFigures(readFigures(*data_, p != nullptr ? std::optional(*p) : std::nullopt));
+}
+
+void DataProvidersPanel::refreshInBackground() {
+    if (refreshing_) {
         return;
     }
-    const ProviderUsageInfo u = data_->usage(*p);
+    refreshing_ = true;
+    if (refreshThread_.joinable()) {
+        refreshThread_.join();  // Already done: it has delivered its figures.
+    }
+    const net::ProviderConfig* p = selected();
+    refreshThread_ = std::thread(
+        [this, data = data_, provider = p != nullptr ? std::optional(*p) : std::nullopt] {
+            auto figures = std::make_shared<Figures>(readFigures(*data, provider));
+            // Queued to the panel: dropped if it is deleted first (its destructor joins this).
+            QMetaObject::invokeMethod(
+                this,
+                [this, figures] {
+                    refreshing_ = false;
+                    showFigures(*figures);
+                },
+                Qt::QueuedConnection);
+        });
+}
+
+void DataProvidersPanel::showFigures(const Figures& figures) {
+    showCache(figures.cache);
+    if (!figures.usage || figures.providerKey != selectedKey()) {
+        return;  // Nothing selected, or another provider by now.
+    }
+    const ProviderUsageInfo& u = *figures.usage;
     QStringList lines;
     QString day = tr("Last 24 h: %n call(s)", nullptr, u.last24h.calls);
     if (u.last24h.errors > 0) {
@@ -791,11 +842,13 @@ void DataProvidersPanel::refresh() {
     usage_->setText(lines.join(QStringLiteral("<br>")));
 }
 
-void DataProvidersPanel::updateCache() {
+void DataProvidersPanel::updateCache() { showCache(data_->cacheUsage()); }
+
+void DataProvidersPanel::showCache(const std::vector<net::CacheUsage>& cache) {
     std::uint64_t bytes = 0;
     std::uint64_t pinned = 0;
     int pieces = 0;
-    for (const net::CacheUsage& c : data_->cacheUsage()) {
+    for (const net::CacheUsage& c : cache) {
         bytes += c.bytes;
         pinned += c.pinnedBytes;
         pieces += c.entries;

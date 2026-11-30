@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cmath>
+#include <format>
 #include <future>
 #include <limits>
 #include <stdexcept>
@@ -582,6 +583,53 @@ TEST(StorageCacheIndex, TilesTableRoundTripAndLruOrder) {
     EXPECT_TRUE(store.list("other")->empty());
 }
 
+// Settings › Cache polls the usage while flying: one aggregate query, the same figures as
+// summing the whole index (the default of net::CacheIndex).
+TEST(StorageCacheIndex, UsageIsAggregatedPerProvider) {
+    DbConnection db = memoryDb();
+    ASSERT_TRUE(migrate(db, cacheSchemaMigrations()));
+    CacheIndexStore store(db);
+    EXPECT_TRUE(store.usage()->empty());
+    ds::net::InMemoryCacheIndex reference;
+    int n = 0;
+    for (const char* provider : {"osm", "ot", "ign"}) {
+        for (int i = 0; i < 4; ++i, ++n) {
+            ds::net::CacheEntry e{provider,
+                                  std::format("k{}", n),
+                                  std::format("{}/{}.bin", provider, n),
+                                  static_cast<std::uint64_t>(100 + n),
+                                  "",
+                                  "",
+                                  "",
+                                  std::string(64, 'a'),
+                                  n,
+                                  n,
+                                  std::nullopt,
+                                  i % 2 == 0};
+            ASSERT_TRUE(store.put(e));
+            ASSERT_TRUE(reference.put(e));
+        }
+    }
+    const auto usage = store.usage();
+    ASSERT_TRUE(usage) << usage.error().message;
+    const auto expected = reference.usage();
+    ASSERT_TRUE(expected);
+    ASSERT_EQ(usage->size(), 3U);
+    ASSERT_EQ(usage->size(), expected->size());
+    for (std::size_t i = 0; i < usage->size(); ++i) {
+        const ds::net::CacheUsage& u = (*usage)[i];
+        const ds::net::CacheUsage& x = (*expected)[i];
+        EXPECT_EQ(u.provider, x.provider);
+        EXPECT_EQ(u.entries, x.entries);
+        EXPECT_EQ(u.bytes, x.bytes);
+        EXPECT_EQ(u.pinnedEntries, x.pinnedEntries);
+        EXPECT_EQ(u.pinnedBytes, x.pinnedBytes);
+    }
+    EXPECT_EQ(usage->front().provider, "ign");  // Sorted by provider key.
+    EXPECT_EQ(usage->front().entries, 4);
+    EXPECT_EQ(usage->front().pinnedEntries, 2);
+}
+
 TEST(StorageAdapters, LedgerAndCacheIndexThroughServices) {
     auto userDb = StorageService::start({});
     ASSERT_TRUE(userDb) << userDb.error().message;
@@ -610,6 +658,10 @@ TEST(StorageAdapters, LedgerAndCacheIndexThroughServices) {
     EXPECT_EQ(**index.find("ot", "k"), e);
     EXPECT_TRUE(*index.setPinned("ot", "k", true));
     EXPECT_EQ(index.list("")->size(), 1U);
+    const auto usage = index.usage();  // Aggregated on the storage thread.
+    ASSERT_TRUE(usage);
+    ASSERT_EQ(usage->size(), 1U);
+    EXPECT_EQ(usage->front().pinnedEntries, 1);
     ASSERT_TRUE(index.remove("ot", "k"));
     EXPECT_FALSE(*index.find("ot", "k"));
 }

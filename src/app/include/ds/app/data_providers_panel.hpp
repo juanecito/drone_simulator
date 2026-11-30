@@ -10,7 +10,10 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <thread>
+#include <vector>
 
+#include "ds/net/disk_cache.hpp"
 #include "ds/net/provider.hpp"
 
 class QCheckBox;
@@ -102,6 +105,13 @@ public:
 
     /// @brief Panel for @p services, which must outlive it.
     explicit DataProvidersPanel(DataServices& services, QWidget* parent = nullptr);
+    /// @brief Waits for a refresh still running in the background.
+    ~DataProvidersPanel() override;
+
+    DataProvidersPanel(const DataProvidersPanel&) = delete;
+    DataProvidersPanel& operator=(const DataProvidersPanel&) = delete;
+    DataProvidersPanel(DataProvidersPanel&&) = delete;
+    DataProvidersPanel& operator=(DataProvidersPanel&&) = delete;
 
     /// @brief Replaces the questions (tests).
     void setConfirm(Confirm confirm) { confirm_ = std::move(confirm); }
@@ -116,6 +126,15 @@ public:
     void refresh();
 
 private:
+    struct Figures;
+    // Reads the figures; thread-safe (DataServices is), so it also runs off the GUI thread.
+    [[nodiscard]] static Figures readFigures(DataServices& data,
+                                             const std::optional<net::ProviderConfig>& provider);
+    void showFigures(const Figures& figures);
+    void showCache(const std::vector<net::CacheUsage>& cache);
+    // The periodic refresh: the figures are read on a worker thread (a large cache index
+    // takes a while, and the 3D view must not wait for it), then shown here.
+    void refreshInBackground();
     void fillList();
     void showSelected();
     void saveKey();
@@ -155,6 +174,8 @@ private:
     QTimer* refresh_ = nullptr;
     std::string shownKey_;  // Provider whose details are shown.
     bool testing_ = false;
+    bool refreshing_ = false;    // refreshThread_ has not delivered its figures yet.
+    std::thread refreshThread_;  // Last background refresh (joined before the next one).
 };
 
 /// @brief "1.5 MB", "820 kB", "12 B".
