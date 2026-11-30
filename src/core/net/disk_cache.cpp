@@ -111,6 +111,30 @@ common::Result<std::vector<CacheEntry>> InMemoryCacheIndex::list(std::string_vie
     return out;
 }
 
+common::Result<std::vector<CacheUsage>> CacheIndex::usage() {
+    auto all = list({});
+    if (!all) {
+        return std::unexpected(all.error());
+    }
+    std::map<std::string, CacheUsage, std::less<>> by;
+    for (const CacheEntry& e : *all) {
+        CacheUsage& u = by[e.provider];
+        u.provider = e.provider;
+        ++u.entries;
+        u.bytes += e.sizeBytes;
+        if (e.pinned) {
+            ++u.pinnedEntries;
+            u.pinnedBytes += e.sizeBytes;
+        }
+    }
+    std::vector<CacheUsage> out;
+    out.reserve(by.size());
+    for (auto& [key, u] : by) {
+        out.push_back(std::move(u));
+    }
+    return out;
+}
+
 // --- DiskCache --------------------------------------------------------------------------------
 
 DiskCache::DiskCache(fs::path root, CacheIndex& index, std::uint64_t limitBytes)
@@ -239,40 +263,24 @@ NetResult<bool> DiskCache::setPinned(std::string_view provider, std::string_view
 
 NetResult<std::uint64_t> DiskCache::totalBytes() {
     const std::scoped_lock lock(mutex_);
-    auto all = fromCommon(index_->list({}));
-    if (!all) {
-        return std::unexpected(all.error());
+    return totalBytesLocked();
+}
+
+NetResult<std::uint64_t> DiskCache::totalBytesLocked() {
+    auto usage = fromCommon(index_->usage());
+    if (!usage) {
+        return std::unexpected(usage.error());
     }
     std::uint64_t total = 0;
-    for (const CacheEntry& e : *all) {
-        total += e.sizeBytes;
+    for (const CacheUsage& u : *usage) {
+        total += u.bytes;
     }
     return total;
 }
 
 NetResult<std::vector<CacheUsage>> DiskCache::usage() {
     const std::scoped_lock lock(mutex_);
-    auto all = fromCommon(index_->list({}));
-    if (!all) {
-        return std::unexpected(all.error());
-    }
-    std::map<std::string, CacheUsage, std::less<>> by;
-    for (const CacheEntry& e : *all) {
-        CacheUsage& u = by[e.provider];
-        u.provider = e.provider;
-        ++u.entries;
-        u.bytes += e.sizeBytes;
-        if (e.pinned) {
-            ++u.pinnedEntries;
-            u.pinnedBytes += e.sizeBytes;
-        }
-    }
-    std::vector<CacheUsage> out;
-    out.reserve(by.size());
-    for (auto& [key, u] : by) {
-        out.push_back(std::move(u));
-    }
-    return out;
+    return fromCommon(index_->usage());
 }
 
 NetResult<int> DiskCache::releasePinned(std::string_view provider) {
@@ -325,16 +333,21 @@ NetResult<void> DiskCache::clear(std::string_view provider, bool includePinned) 
 }
 
 NetResult<void> DiskCache::evictLocked() {
+    // Runs after every download: the whole index is read only when there is something to
+    // evict.
+    auto total = totalBytesLocked();
+    if (!total) {
+        return std::unexpected(total.error());
+    }
+    if (*total <= limitBytes_) {
+        return {};
+    }
     auto all = fromCommon(index_->list({}));  // Least recently used first.
     if (!all) {
         return std::unexpected(all.error());
     }
-    std::uint64_t total = 0;
     for (const CacheEntry& e : *all) {
-        total += e.sizeBytes;
-    }
-    for (const CacheEntry& e : *all) {
-        if (total <= limitBytes_) {
+        if (*total <= limitBytes_) {
             break;
         }
         if (e.pinned) {
@@ -343,7 +356,7 @@ NetResult<void> DiskCache::evictLocked() {
         if (auto ok = removeLocked(e); !ok) {
             return ok;
         }
-        total -= e.sizeBytes;
+        *total -= e.sizeBytes;
     }
     return {};
 }

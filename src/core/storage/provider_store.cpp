@@ -521,6 +521,28 @@ StorageResult<std::vector<net::CacheEntry>> CacheIndexStore::list(std::string_vi
     return out;
 }
 
+StorageResult<std::vector<net::CacheUsage>> CacheIndexStore::usage() {
+    auto q = connection_->prepare(
+        "SELECT provider, COUNT(*), COALESCE(SUM(size), 0), COALESCE(SUM(pinned != 0), 0), "
+        "COALESCE(SUM(CASE WHEN pinned != 0 THEN size ELSE 0 END), 0) FROM tiles "
+        "GROUP BY provider ORDER BY provider");
+    if (!q) {
+        return std::unexpected(q.error());
+    }
+    if (auto ok = execute(*q); !ok) {
+        return std::unexpected(ok.error());
+    }
+    std::vector<net::CacheUsage> out;
+    while (q->next()) {
+        out.push_back({.provider = q->value(0).toString().toStdString(),
+                       .entries = q->value(1).toInt(),
+                       .bytes = static_cast<std::uint64_t>(q->value(2).toLongLong()),
+                       .pinnedEntries = q->value(3).toInt(),
+                       .pinnedBytes = static_cast<std::uint64_t>(q->value(4).toLongLong())});
+    }
+    return out;
+}
+
 // --- Adapters -----------------------------------------------------------------------------------
 
 common::Result<std::vector<std::int64_t>> StorageUsageLedger::callTimesSince(
@@ -575,6 +597,10 @@ common::Result<std::vector<net::CacheEntry>> StorageCacheIndex::list(std::string
     return toCommon(runOn(*service_, [p = std::string(provider)](DbConnection& c) {
         return CacheIndexStore(c).list(p);
     }));
+}
+
+common::Result<std::vector<net::CacheUsage>> StorageCacheIndex::usage() {
+    return toCommon(runOn(*service_, [](DbConnection& c) { return CacheIndexStore(c).usage(); }));
 }
 
 }  // namespace ds::storage

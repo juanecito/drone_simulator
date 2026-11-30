@@ -41,6 +41,15 @@ struct CacheEntry {
     bool operator==(const CacheEntry&) const = default;
 };
 
+/// @brief Size of the cache of one provider (Settings › Cache, FR-NET-05).
+struct CacheUsage {
+    std::string provider;           ///< Provider key.
+    int entries = 0;                ///< Cached payloads.
+    std::uint64_t bytes = 0;        ///< Their size.
+    int pinnedEntries = 0;          ///< Of which pinned (downloaded areas, mission areas).
+    std::uint64_t pinnedBytes = 0;  ///< Their size.
+};
+
 /// @brief Index of the cache (FR-NET-04).
 /// @details Implemented by `core/storage` over the separate `cache.db`; tests use
 /// InMemoryCacheIndex. Implementations must be thread-safe.
@@ -64,6 +73,9 @@ public:
     /// @brief All entries, least recently used first (all providers if @p provider is empty).
     [[nodiscard]] virtual common::Result<std::vector<CacheEntry>> list(
         std::string_view provider = {}) = 0;
+    /// @brief Usage per provider, sorted by provider key. The default sums list(); an index
+    /// over a database should aggregate there instead (it is polled while flying).
+    [[nodiscard]] virtual common::Result<std::vector<CacheUsage>> usage();
 };
 
 /// @brief Thread-safe in-memory index (tests).
@@ -98,15 +110,6 @@ struct PayloadMeta {
     std::string etag;                            ///< ETag.
     std::string lastModified;                    ///< Last-Modified.
     std::optional<std::int64_t> expiresAtUnixS;  ///< From maxAgeDays / Cache-Control.
-};
-
-/// @brief Size of the cache of one provider (Settings › Cache, FR-NET-05).
-struct CacheUsage {
-    std::string provider;           ///< Provider key.
-    int entries = 0;                ///< Cached payloads.
-    std::uint64_t bytes = 0;        ///< Their size.
-    int pinnedEntries = 0;          ///< Of which pinned (downloaded areas, mission areas).
-    std::uint64_t pinnedBytes = 0;  ///< Their size.
 };
 
 /// @brief Payload files under `<root>/<provider>/…`, indexed by a CacheIndex.
@@ -153,6 +156,7 @@ public:
 
 private:
     NetResult<void> evictLocked();
+    NetResult<std::uint64_t> totalBytesLocked();
     NetResult<void> removeLocked(const CacheEntry& entry);
 
     std::filesystem::path root_;
