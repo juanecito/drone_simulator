@@ -194,7 +194,7 @@ THE SOFTWARE.
 
 ## Used as shared libraries from the operating system (not bundled)
 
-### Qt 6 (Core, Gui, Widgets, OpenGL, OpenGLWidgets, Sql + SQLite plugin)
+### Qt 6 (Core, Gui, Widgets, Sql + SQLite plugin)
 
 - © The Qt Company Ltd. and other contributors — <https://www.qt.io/>
 - Used under the **GNU Lesser General Public License v3** (LGPL-3.0-only).
@@ -251,6 +251,14 @@ THE SOFTWARE.
   package `libassimp5` (licence text in `/usr/share/doc/libassimp5/copyright`). Used only by
   `core/graphics` to read the vehicle and item model files the user or a mission names
   (FR-GFX-12).
+
+### FreeType 2.13 (HUD text)
+
+- Portions of this software are copyright © 2006-2024 The FreeType Project
+  (<https://freetype.org>). All rights reserved.
+- Used under the **FreeType License** (FTL); linked dynamically and installed from the Debian
+  package `libfreetype6` (`/usr/share/doc/libfreetype6/copyright`). Used only by
+  `core/graphics` to render the HUD font's glyphs as signed distance fields.
 
 ### OpenGL driver (libGL / libOpenGL / GLVND)
 

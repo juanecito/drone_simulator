@@ -5,6 +5,7 @@ ds_add_core_module(sim
     SOURCES
         fixed_step.cpp
         hud.cpp
+        hud_overlay.cpp
         item_visuals.cpp
         launch_platform.cpp
         mission_session.cpp

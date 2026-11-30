@@ -8,10 +8,8 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
-#include <QImage>
 #include <QJsonObject>
 #include <QLabel>
-#include <QPainter>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTemporaryDir>
@@ -28,7 +26,6 @@
 #include "ds/app/asset_paths.hpp"
 #include "ds/app/controls_panel.hpp"
 #include "ds/app/environment_panel.hpp"
-#include "ds/app/hud_painter.hpp"
 #include "ds/app/scene_controller.hpp"
 #include "ds/app/settings_controller.hpp"
 #include "ds/app/simulation_controller.hpp"
@@ -460,128 +457,6 @@ TEST_F(SimulationPanelsTest, KeyboardDrivesTheRoverAndIsRecorded) {
     EXPECT_EQ(sessions->front().vehicleType, "ground");
     EXPECT_EQ(sessions->front().vehicleProfileKey, "rover-4wd-3kg");
     EXPECT_GT(sessions->front().distanceM, 1.5);
-}
-
-TEST(HudPainter, PaintsTheWeatherUnderTheWind) {
-    // FR-WX-10: the weather line sits under the wind, in red in a thunderstorm, and the wind
-    // arrow moves below it.
-    sim::WorldSnapshot s;
-    s.hasVehicle = true;
-    s.telemetry.armed = true;
-    s.windLevel = 5;
-    s.windFromDeg = 250.0;
-    s.windMeanSpeedMs = 9.0;
-    s.windGustMs = 14.0;
-    s.weather.clouds = {{weather::CloudType::Cumulonimbus, 7.0, 900.0, 9000.0}};
-    s.weather.precipitation = {weather::PrecipitationType::Rain, 12.0};
-    s.weather.thunderstorm = true;
-    s.visibilityM = 2500.0;
-    const sim::HudModel hud = sim::buildHud(s, geo::LocalFrame({40.4, -3.7, 650.0}), {});
-    EXPECT_EQ(hud.weather.level, sim::HudLevel::Warning);
-
-    QImage image(1280, 720, QImage::Format_RGB32);
-    image.fill(QColor(70, 90, 120));
-    {
-        QPainter painter(&image);
-        app::paintHud(painter, image.rect(), hud, {});
-    }
-    if (const char* dir = std::getenv("DS_TEST_IMAGE_DIR")) {
-        image.save(QString::fromUtf8(dir) + QStringLiteral("/weather_hud.png"));
-    }
-    // Red text in the right half, below the middle (the weather line is the only red there).
-    int red = 0;
-    for (int y = image.height() / 2; y < image.height() * 3 / 4; ++y) {
-        for (int x = image.width() / 2; x < image.width(); ++x) {
-            const QColor c = image.pixelColor(x, y);
-            red += c.red() > 180 && c.green() < 90 && c.blue() < 90 ? 1 : 0;
-        }
-    }
-    EXPECT_GT(red, 50);
-}
-
-TEST(HudPainter, PositionPanelEnclosesItsText) {
-    // FR-GFX-14a: every glyph of the top-left position panel, long lines included, lies on
-    // its plate: in each row, all bright text pixels are left of the plate's right edge.
-    sim::WorldSnapshot s;
-    s.hasVehicle = true;
-    sim::HudModel hud = sim::buildHud(s, geo::LocalFrame({40.4, -3.7, 650.0}), {});
-    hud.positionElevation = "Elev 2 712.4 m AMSL   AGL 135.2 m";
-    hud.positionLatLon = "48.865833°  -122.321111°   48°51'57.00\"N  122°19'16.00\"W";
-    hud.compass.heading.text.clear();  // Keep the top centre empty.
-
-    const QColor background(70, 90, 120);
-    QImage image(1280, 720, QImage::Format_RGB32);
-    image.fill(background);
-    {
-        QPainter painter(&image);
-        app::paintHud(painter, image.rect(), hud, {});
-    }
-    if (const char* dir = std::getenv("DS_TEST_IMAGE_DIR")) {
-        image.save(QString::fromUtf8(dir) + QStringLiteral("/position_panel.png"));
-    }
-    // The plate's colour, from its left padding (left of the text).
-    const QColor plate = image.pixelColor(8, 30);
-    ASSERT_NE(plate, background);
-    const auto isPlate = [&plate](const QColor& c) {
-        return std::abs(c.red() - plate.red()) <= 4 && std::abs(c.green() - plate.green()) <= 4 &&
-               std::abs(c.blue() - plate.blue()) <= 4;
-    };
-    int textPixels = 0;
-    for (int y = 0; y < 120; ++y) {
-        int plateRight = -1;
-        for (int x = 0; x < image.width() - 300; ++x) {
-            if (isPlate(image.pixelColor(x, y))) {
-                plateRight = x;
-            }
-        }
-        for (int x = 0; x < image.width() - 300; ++x) {
-            const QColor c = image.pixelColor(x, y);
-            if (c.green() > 170 && c.red() < 120) {
-                ++textPixels;
-                EXPECT_LT(x, plateRight) << "text outside the plate at row " << y << ", x " << x;
-            }
-        }
-    }
-    EXPECT_GT(textPixels, 500);
-}
-
-TEST(HudPainter, PaintsTheGroundGauges) {
-    // FR-GFX-20: the load-transfer bar and the wheel-slip diagram are drawn under the
-    // attitude column; one wheel spinning (red), one off the ground (grey).
-    sim::WorldSnapshot s;
-    s.hasVehicle = true;
-    s.telemetry.type = physics::VehicleType::Ground;
-    s.telemetry.armed = true;
-    physics::GroundTelemetry& g = s.telemetry.ground;
-    g.wheelCount = 4;
-    g.contact = {true, true, true, false};
-    g.slip = {0.05, 0.3, 0.8, 0.0};
-    g.maxSlip = 0.8;
-    g.loadTransfer = 0.7;
-    const sim::HudModel hud = sim::buildHud(s, geo::LocalFrame({40.4, -3.7, 650.0}), {});
-    ASSERT_TRUE(hud.ground.has_value());
-
-    QImage image(1280, 720, QImage::Format_RGB32);
-    image.fill(QColor(70, 90, 120));
-    {
-        QPainter painter(&image);
-        app::paintHud(painter, image.rect(), hud, {});
-    }
-    if (const char* dir = std::getenv("DS_TEST_IMAGE_DIR")) {
-        image.save(QString::fromUtf8(dir) + QStringLiteral("/ground_hud.png"));
-    }
-    // Strongly red pixels exist in the left half: the spinning wheel (the rest of the HUD
-    // there is green, amber or translucent).
-    int red = 0;
-    for (int y = 0; y < image.height(); ++y) {
-        for (int x = 0; x < image.width() / 2; ++x) {
-            const QColor c = image.pixelColor(x, y);
-            if (c.red() > 200 && c.green() < 90 && c.blue() < 90) {
-                ++red;
-            }
-        }
-    }
-    EXPECT_GT(red, 24);
 }
 
 TEST_F(SimulationPanelsTest, RoverHeadlightsAndGroundHud) {

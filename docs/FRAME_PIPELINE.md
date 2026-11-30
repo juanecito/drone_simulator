@@ -51,10 +51,10 @@ flowchart TB
     SIM["<b>Simulation thread, 500 Hz</b><br/>runCommands, FixedStepClock,<br/>World::tick x N: input, failures, weather, wind,<br/>vehicle physics, items, missions, rules<br/>publish: fillSnapshot"]
     TB[("TripleBuffer of WorldSnapshot<br/>newest wins")]
     ADV["<b>GUI thread: advanceSimulation</b><br/>updateFrame: snapshot, events, recordings,<br/>pose extrapolation, weather view,<br/>camera rig, draw items, HUD data"]
-    SCN["<b>GUI thread: paintGL / renderScene</b><br/>scene clock, SkyModel, terrain and ortho<br/>streaming, assemble FrameInput"]
+    SCN["<b>GUI thread: renderNow / renderScene</b><br/>scene clock, SkyModel, terrain and ortho<br/>streaming, assemble FrameInput"]
     PASS["<b>GPU, OpenGL 4.5</b><br/>atmosphere, shadows, terrain, objects, water,<br/>sky, stars, precipitation, resolve, tone map"]
     EXP[("Exposure SSBO")]
-    HUD["QPainter: HUD, insets, compass"]
+    HUD["GPU 2D overlay: HUD, inset frames,<br/>compass, attribution; swapBuffers"]
     POOL["Worker pool<br/>chunk meshes, ortho tiles"]
     DB[("SQLite<br/>storage thread")]
 
@@ -62,7 +62,7 @@ flowchart TB
     UI -- "post(command)" --> SIM
     SIM --> TB
     TB -- "latest snapshot" --> ADV
-    ADV -- "queued, then update()" --> SCN
+    ADV -- "queued, then requestUpdate()" --> SCN
     SCN -- "FrameInput" --> PASS
     PASS --> EXP
     EXP -. "next frame" .-> PASS
@@ -76,8 +76,8 @@ flowchart TB
 | Thread | Runs | Owns | Passes data by |
 |---|---|---|---|
 | Simulation (`SimulationLoop`) | Fixed steps of 2 ms; time scale 0.1–4×; catches up at most 0.25 s and drops the rest | `World`: vehicle, wind, weather, mission, recording | `TripleBuffer<WorldSnapshot>` (newest wins), event queue, finished recordings. Commands come in through `post()` |
-| GUI (Qt main) | Once per buffer swap (V-Sync); every 100 ms while a file dialog is open | Scene, sky model, cameras, streamers, renderer, HUD | Queued `advanceSimulation()` then `update()` → `paintGL()` |
-| GPU | Inside `paintGL()` | LUTs, shadow maps, HDR targets, chunk and mesh buffers, star SSBO | Exposure SSBO read by the next frame; read back every 0.5 s |
+| GUI (Qt main) | Once per buffer swap (V-Sync); every 100 ms while a file dialog is open | Scene, sky model, cameras, streamers, renderer, HUD | Queued `advanceSimulation()` then `requestUpdate()` → `UpdateRequest` → `renderNow()` |
+| GPU | Inside `renderNow()` | LUTs, shadow maps, HDR targets, chunk and mesh buffers, star SSBO | Exposure SSBO read by the next frame; read back every 0.5 s |
 | Worker pool (`WorkerPool`) | On demand | Terrain chunk meshes, orthophoto tiles | Collected by the next `TerrainStreamer::update()` / `OrthoStreamer::update()` |
 | Joystick (`JoystickService`, SDL3) | Hot-plug and polling | RC transmitters, gamepads | `InputSelector`, under a mutex, read by `poll(dt)` every tick |
 | Storage (`StorageService`) | Queued tasks | The user database `~/.drone_simulation/drone_simulation.db` | Tasks queued from the GUI thread |
@@ -116,23 +116,27 @@ sequenceDiagram
     SIM->>SIM: World + SimulationLoop (not started), first snapshot
     MW->>VP: createViewport
     VP-->>SIM: queued advanceSimulation (first pose)
-    Note over VP,R: when the window is shown
-    VP->>R: initializeGL: initialize (load GL functions)
+    Note over VP,R: first exposeEvent of the viewport window
+    VP->>VP: initializeGl: create its QOpenGLContext
+    VP->>R: initialize (load GL functions)
     VP->>R: loadResources (compile shaders, moon texture)
-    VP->>VP: connect frameSwapped to scheduleFrame
     VP-->>MW: glReady
+    VP->>VP: renderNow: first frame, swapBuffers, scheduleFrame
 ```
 
-If Qt replaces the OpenGL context (the window changes screen or the device is lost),
-`Viewport::releaseGl()` frees the renderer's objects while the old context is still current.
-`initializeGL()` then builds them again (`src/app/viewport.cpp:86`).
+The viewport (a `QWindow` embedded in the main window with `createWindowContainer()`) owns
+the application's only OpenGL context. If the graphics device is lost the context becomes
+invalid; `Viewport::recreateContext()` frees the renderer's objects (`releaseGl()`), creates a
+new context and runs `initializeGl()` again (`src/app/viewport.cpp:116`). The same release
+happens before the window's native surface is destroyed. See OPENGL.md §5.
 
 ## 4. The display frame loop
 
 The GUI thread does two separate things each frame. `advanceSimulation()` runs from the event
-loop, outside painting, because its signals may repaint widgets at once; a repaint makes Qt's
-window context current, and painting the 3D view in that context crashed the NVIDIA driver.
-`paintGL()` then only reads state and draws.
+loop, between frames, because its signals may repaint widgets at once and no slot should run
+while the 3D view draws. `renderNow()` then only reads state and draws, with the viewport's
+context current only for that time (with the former `QOpenGLWidget`, a widget repainting
+mid-frame made Qt's composition context current, which crashed the NVIDIA driver).
 
 ```mermaid
 sequenceDiagram
@@ -144,7 +148,7 @@ sequenceDiagram
     participant R as Renderer
     participant G as GPU
 
-    G-->>VP: frameSwapped (V-Sync)
+    VP->>G: swapBuffers (V-Sync), doneCurrent
     VP->>Q: queue lambda (scheduleFrame)
     Q->>VP: advanceSimulation()
     VP->>SIM: updateFrame(dt, aspect)
@@ -152,20 +156,22 @@ sequenceDiagram
     SIM->>SC: followSimulationTime(utc)
     SIM->>SIM: pose extrapolation, weather view, camera rig, draw items, HUD data
     VP->>VP: emit statsUpdated (if due)
-    Q->>VP: update() then paintGL()
+    VP->>Q: requestUpdate()
+    Q->>VP: UpdateRequest: renderNow(), makeCurrent
     VP->>SC: freeFly camera, advance(dt), updateSky
     VP->>SC: focusTerrain, streamer.update, orthoStreamer.update
     VP->>VP: assemble FrameInput
     VP->>R: renderFrame(target, frame)
     R->>G: passes (section 15)
     VP->>R: renderInset x2 (chase mode)
-    VP->>VP: QPainter: HUD or compass, attribution
+    VP->>VP: drawOverlay: HUD or compass, inset frames, attribution
+    VP->>R: renderOverlay(target, overlay)
     VP->>R: readExposure (every 0.5 s)
-    G-->>VP: frameSwapped
+    VP->>G: swapBuffers, then the next scheduleFrame
 ```
 
-Code: `Viewport::scheduleFrame` (`src/app/viewport.cpp:148`), `advanceSimulation` (`:174`),
-`paintGL` (`:189`), `renderScene` (`:203`).
+Code: `Viewport::renderNow` (`src/app/viewport.cpp:247`), `scheduleFrame` (`:279`),
+`advanceSimulation` (`:309`), `renderScene` (`:324`), `drawOverlay` (`:585`).
 
 ## 5. The simulation loop
 
@@ -660,14 +666,18 @@ sequenceDiagram
 
 ## 17. HUD and overlays
 
-After the GL passes, `paintGL()` draws on the same framebuffer with `QPainter`:
+After the 3D passes, the viewport builds a 2D `graphics::Overlay` with the Qt-free functions of
+`src/core/sim/hud_overlay.cpp`, and the renderer draws it over the frame in the same OpenGL
+context (`Renderer::renderOverlay()`, OPENGL.md §18): shapes as triangles in a multisampled
+target, text from FreeType signed-distance-field glyphs.
 
-- **Vehicle views.** `HudPainter` draws the `Hud` built in `updateFrame()`:
+- **Vehicle views.** `drawHud()` draws the `HudModel` built in `updateFrame()`:
   - position panel (UTM, optionally latitude and longitude);
   - OSD values with colour classes;
   - compass rose with true and magnetic north;
   - ground-drone attitude and rollover warning;
   - mission panel, guidance marker, rule warnings, terrain-edge caution.
+- **Chase camera.** The frames of the two insets, and the vehicle's marker on the top view.
 - **Free camera.** Only the compass, for the view direction.
 - **Always.** Map data attribution.
 
@@ -735,5 +745,5 @@ tick, so the flight is reproduced deterministically: same seed, same `dt`, same 
 | Items and missions | `src/core/items/registry.cpp`, `triggers.cpp`, `src/core/missions/mission_runner.cpp`, `flight_rules.cpp`, `src/core/sim/mission_session.cpp`, `item_visuals.cpp` |
 | Cameras | `src/core/graphics/camera_rig.cpp`, `camera.cpp` |
 | Renderer | `src/core/graphics/renderer.cpp`, `shadow_cascades.cpp`, `exposure.cpp`, `assets/shaders/*` |
-| HUD | `src/core/sim/hud.cpp`, `src/app/hud_painter.cpp` |
+| HUD | `src/core/sim/hud.cpp` (content), `hud_overlay.cpp` (layout), `src/core/graphics/overlay.cpp`, `glyph_atlas.cpp` (drawing) |
 | Recording and storage | `src/core/sim/recording.cpp`, `src/core/storage/storage_service.cpp` |

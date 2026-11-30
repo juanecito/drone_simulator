@@ -17,6 +17,7 @@
 #include "ds/graphics/exposure.hpp"
 #include "ds/graphics/light.hpp"
 #include "ds/graphics/mesh.hpp"
+#include "ds/graphics/overlay.hpp"
 #include "ds/graphics/sky_model.hpp"
 #include "ds/graphics/weather_view.hpp"
 #include "ds/terrain/chunk.hpp"
@@ -25,7 +26,8 @@
 
 /// @file
 /// @brief OpenGL 4.5 core renderer (SPECIFICATION §4.4): terrain, water, atmosphere, sun, moon,
-/// stars, weather (clouds, fog, rain and snow), HDR with auto exposure and tone mapping.
+/// stars, weather (clouds, fog, rain and snow), HDR with auto exposure and tone mapping, and the
+/// 2D overlay (HUD) drawn over the result.
 /// @ingroup graphics
 
 namespace ds::graphics {
@@ -152,6 +154,14 @@ struct FrameStats {
     std::size_t orthoTiles = 0;   ///< Orthophoto tiles resident on the GPU.
     std::size_t orthoBytes = 0;   ///< GPU memory of the orthophoto texture array.
     std::size_t orthoUploads = 0;  ///< Orthophoto tiles uploaded this frame.
+    int overlayCommands = 0;       ///< 2D overlay commands drawn (renderOverlay()).
+};
+
+/// @brief 8-bit RGBA image read back from a frame target, rows from the top.
+struct RgbaImage {
+    int width = 0;                     ///< Columns.
+    int height = 0;                    ///< Rows.
+    std::vector<std::uint8_t> pixels;  ///< width × height × 4 bytes (R, G, B, A).
 };
 
 /// @brief State of the automatic exposure (read back from the GPU).
@@ -232,6 +242,18 @@ public:
     /// chunks selected for it; the camera's aspect is taken from @p rect, clipped to the
     /// target. Its counters are added to lastStats(). Does nothing without resources.
     void renderInset(const FrameTarget& target, const ViewRect& rect, const FrameInput& input);
+
+    /// @brief Draws the 2D @p overlay over the whole of @p target, after the views.
+    /// @details The overlay is drawn into a multisampled RGBA8 target of the same size (each
+    /// command's triangles blended once, through the stencil buffer), resolved and blended
+    /// over @p target with premultiplied alpha. Glyphs come from the overlay's GlyphAtlas,
+    /// uploaded again whenever it changed. Overlay units are scaled by its pixelRatio().
+    /// Does nothing without resources or with an empty overlay.
+    void renderOverlay(const FrameTarget& target, const Overlay& overlay);
+
+    /// @brief Reads @p target back (the back buffer for the default framebuffer: call before
+    /// the buffer swap). Synchronises with the GPU: for tests and screenshots.
+    [[nodiscard]] RgbaImage readPixels(const FrameTarget& target) const;
 
     /// @brief Counters of the last scene frame (main view and insets).
     [[nodiscard]] const FrameStats& lastStats() const noexcept { return stats_; }

@@ -188,6 +188,9 @@ uses another database file (for testing). Uninstalling the package never touches
   controller, reference profile and checks (M6, in progress).
 - [Frame pipeline](docs/FRAME_PIPELINE.md) ([PDF](docs/FRAME_PIPELINE.pdf)) — threads, the
   simulation tick, weather, astronomy, terrain and missions, and how one frame is rendered.
+- [OpenGL](docs/OPENGL.md) ([PDF](docs/OPENGL.pdf)) — the single context and Qt integration,
+  GPU objects, shaders, bindings, reversed-Z, every render pass, shadows, terrain textures, HDR
+  and exposure, and the HUD drawn as a 2D overlay.
 - API reference: `cmake --build --preset debug --target docs`, then open
   `build/debug/docs/html/index.html`.
 

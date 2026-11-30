@@ -27,7 +27,8 @@ using ds::app::MainWindow;
 TEST(MainWindow, HasViewportAsCentralWidget) {
     const MainWindow window;
     ASSERT_NE(window.viewport(), nullptr);
-    EXPECT_EQ(window.centralWidget(), window.viewport());
+    // The 3D view is a native window embedded as the central widget.
+    EXPECT_EQ(window.centralWidget(), window.viewportWidget());
     EXPECT_EQ(window.windowTitle(), QStringLiteral("Drone Simulator"));
 }
 

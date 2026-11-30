@@ -7,11 +7,12 @@
 | C++ compiler | GCC 14 or Clang 19 (C++23) | `build-essential` |
 | CMake | ≥ 3.28 | `cmake` |
 | Ninja | any | `ninja-build` |
-| Qt | ≥ 6.4 (Debian: 6.8): Core, Gui, Widgets, OpenGL, OpenGLWidgets, Sql, Test | `qt6-base-dev`, `libqt6opengl6-dev`, `libqt6sql6-sqlite` |
+| Qt | ≥ 6.4 (Debian: 6.8): Core, Gui, Widgets, Sql; OpenGL and Test for the tests only | `qt6-base-dev`, `libqt6opengl6-dev`, `libqt6sql6-sqlite` |
 | OpenGL headers | — | `libgl-dev`, `libegl-dev` |
 | GLM | any | `libglm-dev` |
 | SDL 3 | ≥ 3.2 (joystick subsystem only) | `libsdl3-dev` |
 | Assimp | ≥ 5.2 (glTF 2.0 / OBJ model files) | `libassimp-dev` |
+| FreeType | ≥ 2.11 (HUD glyphs as signed distance fields) | `libfreetype-dev` |
 | libcurl | ≥ 7.85 (HTTPS to data providers) | `libcurl4-openssl-dev` |
 | GDAL | ≥ 3.6 (Debian: 3.10; elevation rasters, orthophotos, PROJ reprojection) | `libgdal-dev` |
 | LASzip | ≥ 3.4 (LAZ lidar point clouds) | `liblaszip-dev` |

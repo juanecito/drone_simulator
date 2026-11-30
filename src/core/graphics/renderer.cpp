@@ -312,7 +312,12 @@ enum ProgramId : std::size_t {
     kHistogram,
     kExposure,
     kTonemap,
+    kOverlay,
+    kOverlayComposite,
 };
+
+// Samples of the overlay target: smooth HUD lines and shapes.
+constexpr int kOverlaySamples = 4;
 
 struct GpuChunk {
     std::shared_ptr<const terrain::ChunkMesh> mesh;  // Keeps the key alive.
@@ -419,6 +424,49 @@ void HdrTargets::create(int w, int h, int msaa) {
     }
 }
 
+// Offscreen target of the 2D overlay: multisampled colour with stencil, resolved colour.
+struct OverlayTargets {
+    int width = 0;
+    int height = 0;
+    int samples = -1;
+    gl::Texture color;  // Multisampled (or the resolved texture when samples == 0).
+    gl::Texture depthStencil;
+    gl::Texture resolved;
+    gl::Framebuffer fbo;
+    gl::Framebuffer resolveFbo;
+
+    void create(int w, int h, int msaa);
+};
+
+void OverlayTargets::create(int w, int h, int msaa) {
+    if (w == width && h == height && msaa == samples) {
+        return;
+    }
+    width = w;
+    height = h;
+    samples = msaa;
+    resolved = gl::createTexture2D(GL_RGBA8, w, h);
+    glTextureParameteri(resolved.id(), GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTextureParameteri(resolved.id(), GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    fbo = gl::createFramebuffer();
+    if (msaa > 0) {
+        color = gl::createTexture2DMultisample(GL_RGBA8, msaa, w, h);
+        depthStencil = gl::createTexture2DMultisample(GL_DEPTH24_STENCIL8, msaa, w, h);
+        glNamedFramebufferTexture(fbo.id(), GL_COLOR_ATTACHMENT0, color.id(), 0);
+        resolveFbo = gl::createFramebuffer();
+        glNamedFramebufferTexture(resolveFbo.id(), GL_COLOR_ATTACHMENT0, resolved.id(), 0);
+    } else {
+        color.reset();
+        resolveFbo.reset();
+        depthStencil = gl::createTexture2D(GL_DEPTH24_STENCIL8, w, h);
+        glNamedFramebufferTexture(fbo.id(), GL_COLOR_ATTACHMENT0, resolved.id(), 0);
+    }
+    glNamedFramebufferTexture(fbo.id(), GL_DEPTH_STENCIL_ATTACHMENT, depthStencil.id(), 0);
+    if (glCheckNamedFramebufferStatus(fbo.id(), GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        log::error("Overlay framebuffer incomplete ({}×{}, {} samples)", w, h, msaa);
+    }
+}
+
 struct Renderer::Impl {
     explicit Impl(std::filesystem::path shaderDir) : shaders(std::move(shaderDir)) {}
 
@@ -439,10 +487,10 @@ struct Renderer::Impl {
     GLsizei chunkIndexCount = 0;
     int chunkGridSize = 0;
 
-    gl::Texture transmittance;
-    gl::Texture multiScatter;
-    gl::Texture skyView;
-    gl::Texture moonAlbedo;
+    gl::Texture transmittanceTex;
+    gl::Texture multiScatterTex;
+    gl::Texture skyViewTex;
+    gl::Texture moonAlbedoTex;
 
     // HDR targets of the main view and of the insets (drawn one after the other).
     HdrTargets mainTargets;
@@ -467,8 +515,20 @@ struct Renderer::Impl {
     std::array<gl::Framebuffer, kShadowCascades> shadowFbos;
     int shadowSize = 0;
 
+    // 2D overlay (HUD).
+    gl::VertexArray overlayVao;
+    gl::Buffer overlayVertices;
+    GLsizeiptr overlayCapacity = 0;
+    OverlayTargets overlayTargets;
+    gl::Texture glyphs;
+    const GlyphAtlas* glyphAtlas = nullptr;
+    std::uint64_t glyphVersion = 0;
+    int glyphSize = 0;
+
     GpuMesh& meshFor(const std::shared_ptr<const Mesh>& mesh);
     void ensureShadowMap(int size);
+    void uploadGlyphs(const GlyphAtlas& atlas);
+    void uploadOverlay(const std::vector<Overlay::Vertex>& vertices);
 
     void updateAtmosphere(double visibilityM, FrameStats& stats);
     void uploadStars(const FrameInput& input);
@@ -490,13 +550,13 @@ void Renderer::Impl::updateAtmosphere(double visibilityM, FrameStats& stats) {
     glBindBufferBase(GL_UNIFORM_BUFFER, 1, atmosphereUbo.id());
 
     glUseProgram(shaders.program(kTransmittance));
-    glBindImageTexture(0, transmittance.id(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(0, transmittanceTex.id(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glDispatchCompute(dispatchSize(kTransmittanceW, 8), dispatchSize(kTransmittanceH, 8), 1);
     glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
 
-    glBindTextureUnit(0, transmittance.id());
+    glBindTextureUnit(0, transmittanceTex.id());
     glUseProgram(shaders.program(kMultiScatter));
-    glBindImageTexture(0, multiScatter.id(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(0, multiScatterTex.id(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glDispatchCompute(kMultiScatterSize, kMultiScatterSize, 1);
     glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
     stats.drawCalls += 2;
@@ -575,6 +635,37 @@ void Renderer::Impl::ensureShadowMap(int size) {
     }
 }
 
+void Renderer::Impl::uploadGlyphs(const GlyphAtlas& atlas) {
+    if (!glyphs || glyphAtlas != &atlas || glyphSize != atlas.size()) {
+        glyphs = gl::createTexture2D(GL_R8, atlas.size(), atlas.size());
+        glyphAtlas = &atlas;
+        glyphSize = atlas.size();
+        glyphVersion = 0;
+    }
+    if (glyphVersion != atlas.version()) {
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTextureSubImage2D(glyphs.id(), 0, 0, 0, glyphSize, glyphSize, GL_RED, GL_UNSIGNED_BYTE,
+                            atlas.pixels());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glyphVersion = atlas.version();
+    }
+}
+
+void Renderer::Impl::uploadOverlay(const std::vector<Overlay::Vertex>& vertices) {
+    const auto bytes = static_cast<GLsizeiptr>(vertices.size() * sizeof(Overlay::Vertex));
+    if (bytes > overlayCapacity) {
+        GLsizeiptr capacity = std::max<GLsizeiptr>(overlayCapacity, 64 * 1024);
+        while (capacity < bytes) {
+            capacity *= 2;
+        }
+        overlayVertices = gl::createBuffer(capacity, nullptr, GL_DYNAMIC_STORAGE_BIT);
+        overlayCapacity = capacity;
+        glVertexArrayVertexBuffer(overlayVao.id(), 0, overlayVertices.id(), 0,
+                                  sizeof(Overlay::Vertex));
+    }
+    glNamedBufferSubData(overlayVertices.id(), 0, bytes, vertices.data());
+}
+
 void Renderer::Impl::evictChunks() {
     // Meshes not drawn for a while are released; the streamer's cache can rebuild them.
     std::erase_if(chunks, [this](const auto& entry) {
@@ -610,6 +701,9 @@ common::Result<void> Renderer::loadResources(const RendererResources& resources)
         return std::vector<ShaderLibrary::Stage>{{GL_VERTEX_SHADER, vert},
                                                  {GL_FRAGMENT_SHADER, frag}};
     };
+
+    //--------------------------------------------------------------------------
+    // Load Shaders
     lib.add("transmittance", compute("transmittance.comp"));
     lib.add("multiscatter", compute("multiscatter.comp"));
     lib.add("skyview", compute("skyview.comp"));
@@ -625,6 +719,8 @@ common::Result<void> Renderer::loadResources(const RendererResources& resources)
     lib.add("histogram", compute("histogram.comp"));
     lib.add("exposure", compute("exposure.comp"));
     lib.add("tonemap", graphics("fullscreen.vert", "tonemap.frag"));
+    lib.add("overlay", graphics("overlay.vert", "overlay.frag"));
+    lib.add("overlay_composite", graphics("fullscreen.vert", "overlay_composite.frag"));
     if (auto built = lib.buildAll(); !built) {
         return built;
     }
@@ -673,15 +769,43 @@ common::Result<void> Renderer::loadResources(const RendererResources& resources)
             glVertexArrayAttribBinding(ovao, a, 0);
         }
     }
+    // Overlay::Vertex: vec2 position; vec2 atlas texel; unorm8×4 colour.
+    impl->overlayVao = gl::createVertexArray();
+    {
+        const GLuint ovao = impl->overlayVao.id();
+        glEnableVertexArrayAttrib(ovao, 0);
+        glVertexArrayAttribFormat(ovao, 0, 2, GL_FLOAT, GL_FALSE, 0);
+        glEnableVertexArrayAttrib(ovao, 1);
+        glVertexArrayAttribFormat(ovao, 1, 2, GL_FLOAT, GL_FALSE, 8);
+        glEnableVertexArrayAttrib(ovao, 2);
+        glVertexArrayAttribFormat(ovao, 2, 4, GL_UNSIGNED_BYTE, GL_TRUE, 16);
+        for (GLuint a = 0; a < 3; ++a) {
+            glVertexArrayAttribBinding(ovao, a, 0);
+        }
+    }
     impl->shadowUbo = gl::createBuffer(sizeof(ShadowUniforms), nullptr, GL_DYNAMIC_STORAGE_BIT);
     impl->lightUbo = gl::createBuffer(sizeof(LightUniforms), nullptr, GL_DYNAMIC_STORAGE_BIT);
     impl->weatherUbo = gl::createBuffer(sizeof(WeatherUniforms), nullptr, GL_DYNAMIC_STORAGE_BIT);
     impl->ensureShadowMap(1);  // A valid (lit) map until shadows are first rendered.
 
-    impl->transmittance = gl::createTexture2D(GL_RGBA32F, kTransmittanceW, kTransmittanceH);
-    impl->multiScatter = gl::createTexture2D(GL_RGBA32F, kMultiScatterSize, kMultiScatterSize);
-    impl->skyView = gl::createTexture2D(GL_RGBA32F, kSkyViewW, kSkyViewH);
-    glTextureParameteri(impl->skyView.id(), GL_TEXTURE_WRAP_S, GL_REPEAT);  // Azimuth wraps.
+    impl->transmittanceTex = gl::createTexture2D(GL_RGBA32F, kTransmittanceW, kTransmittanceH);
+    impl->multiScatterTex = gl::createTexture2D(GL_RGBA32F, kMultiScatterSize, kMultiScatterSize);
+    impl->skyViewTex = gl::createTexture2D(GL_RGBA32F, kSkyViewW, kSkyViewH);
+    glTextureParameteri(impl->skyViewTex.id(), GL_TEXTURE_WRAP_S, GL_REPEAT);  // Azimuth wraps.
+
+    log::info("OpenGL Objects: "
+                " shadowUbo {} "
+                " lightUbo {} "
+                " weatherUbo {} "
+                " transmittanceTex {} "
+                " multiScatterTex {} "
+                " skyViewTex {} ",
+                impl->shadowUbo.id(),
+                impl->lightUbo.id(),
+                impl->weatherUbo.id(),
+                impl->transmittanceTex.id(),
+                impl->multiScatterTex.id(),
+                impl->skyViewTex.id());
 
     // Moon albedo: sRGB luma → linear, normalised to a mean of 1.
     std::vector<float> albedo{1.0F};
@@ -708,11 +832,11 @@ common::Result<void> Renderer::loadResources(const RendererResources& resources)
         }
     }
     const int levels = 1 + static_cast<int>(std::floor(std::log2(std::max(moonW, moonH))));
-    impl->moonAlbedo = gl::createTexture2D(GL_R16F, moonW, moonH, levels);
-    glTextureSubImage2D(impl->moonAlbedo.id(), 0, 0, 0, moonW, moonH, GL_RED, GL_FLOAT,
+    impl->moonAlbedoTex = gl::createTexture2D(GL_R16F, moonW, moonH, levels);
+    glTextureSubImage2D(impl->moonAlbedoTex.id(), 0, 0, 0, moonW, moonH, GL_RED, GL_FLOAT,
                         albedo.data());
-    glGenerateTextureMipmap(impl->moonAlbedo.id());
-    glTextureParameteri(impl->moonAlbedo.id(), GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glGenerateTextureMipmap(impl->moonAlbedoTex.id());
+    glTextureParameteri(impl->moonAlbedoTex.id(), GL_TEXTURE_WRAP_S, GL_REPEAT);
 
     impl_ = std::move(impl);
     log::info("Renderer resources loaded from {}", resources.shaderDirectory.string());
@@ -746,6 +870,133 @@ ExposureReadout Renderer::readExposure() const {
     ExposureHeader header{};
     glGetNamedBufferSubData(impl_->exposureSsbo.id(), 0, sizeof(header), &header);
     return {.ev100 = header.ev100, .averageLuminance = header.avgLuminance};
+}
+
+void Renderer::renderOverlay(const FrameTarget& target, const Overlay& overlay) {
+    if (!initialized_ || impl_ == nullptr || overlay.empty() || target.width <= 0 ||
+        target.height <= 0) {
+        return;
+    }
+    Impl& r = *impl_;
+    GLint maxSamples = 0;
+    glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
+    const int samples = std::min(kOverlaySamples, static_cast<int>(maxSamples));
+    OverlayTargets& t = r.overlayTargets;
+    t.create(target.width, target.height, samples > 1 ? samples : 0);
+    if (const GlyphAtlas* atlas = overlay.atlas(); atlas != nullptr) {
+        r.uploadGlyphs(*atlas);
+    }
+    r.uploadOverlay(overlay.vertices());
+
+    // --- Shapes and text into the overlay target ---------------------------------------------
+    glBindFramebuffer(GL_FRAMEBUFFER, t.fbo.id());
+    glViewport(0, 0, target.width, target.height);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glStencilMask(0xFF);
+    const std::array<GLfloat, 4> clear{0.0F, 0.0F, 0.0F, 0.0F};
+    glClearNamedFramebufferfv(t.fbo.id(), GL_COLOR, 0, clear.data());
+    glClearNamedFramebufferfi(t.fbo.id(), GL_DEPTH_STENCIL, 0, 1.0F, 0);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);  // Premultiplied.
+    glEnable(GL_STENCIL_TEST);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+    if (t.samples > 0) {
+        glEnable(GL_MULTISAMPLE);
+    }
+    const GLuint program = r.shaders.program(kOverlay);
+    glUseProgram(program);
+    glBindVertexArray(r.overlayVao.id());
+    glProgramUniform2f(program, 0, static_cast<float>(overlay.width()),
+                       static_cast<float>(overlay.height()));
+    glProgramUniform2f(program, 1, static_cast<float>(std::max(r.glyphSize, 1)),
+                       static_cast<float>(std::max(r.glyphSize, 1)));
+    glBindTextureUnit(7, r.glyphs.id());
+    const double ratio = overlay.pixelRatio();
+    int stencilRef = 0;
+    for (const Overlay::Command& c : overlay.commands()) {
+        if (c.kind == Overlay::Kind::Solid) {
+            // Each shape writes its own stencil value and never covers a sample twice.
+            if (++stencilRef > 255) {
+                glDisable(GL_SCISSOR_TEST);
+                glClearNamedFramebufferfi(t.fbo.id(), GL_DEPTH_STENCIL, 0, 1.0F, 0);
+                stencilRef = 1;
+            }
+            glStencilMask(0xFF);
+            glStencilFunc(GL_NOTEQUAL, stencilRef, 0xFF);
+            glProgramUniform1i(program, 2, 0);
+        } else {
+            glStencilMask(0x00);
+            glStencilFunc(GL_ALWAYS, 0, 0xFF);
+            glProgramUniform1i(program, 2, 1);
+            glProgramUniform2f(program, 3, static_cast<float>(static_cast<double>(c.distanceScale) * ratio),
+                               static_cast<float>(static_cast<double>(c.distanceOffset) * ratio));
+        }
+        if (c.clip) {
+            const auto x0 = static_cast<int>(std::floor(c.clip->left() * ratio));
+            const auto x1 = static_cast<int>(std::ceil(c.clip->right() * ratio));
+            const auto y0 = static_cast<int>(std::floor(c.clip->top() * ratio));
+            const auto y1 = static_cast<int>(std::ceil(c.clip->bottom() * ratio));
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(x0, target.height - y1, std::max(x1 - x0, 0), std::max(y1 - y0, 0));
+        } else {
+            glDisable(GL_SCISSOR_TEST);
+        }
+        glDrawArrays(GL_TRIANGLES, static_cast<GLint>(c.first), static_cast<GLsizei>(c.count));
+        ++stats_.drawCalls;
+    }
+    glDisable(GL_SCISSOR_TEST);
+    glStencilMask(0xFF);
+    glDisable(GL_STENCIL_TEST);
+    if (t.samples > 0) {
+        glBlitNamedFramebuffer(t.fbo.id(), t.resolveFbo.id(), 0, 0, target.width, target.height,
+                               0, 0, target.width, target.height, GL_COLOR_BUFFER_BIT,
+                               GL_NEAREST);
+    }
+
+    // --- Over the target -------------------------------------------------------------------
+    glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer);
+    glViewport(0, 0, target.width, target.height);
+    glDisable(GL_FRAMEBUFFER_SRGB);
+    glBindTextureUnit(8, t.resolved.id());
+    glBindVertexArray(r.emptyVao.id());
+    glUseProgram(r.shaders.program(kOverlayComposite));
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    ++stats_.drawCalls;
+    stats_.overlayCommands += static_cast<int>(overlay.commands().size());
+
+    glDisable(GL_BLEND);
+    glUseProgram(0);
+    glBindVertexArray(0);
+}
+
+RgbaImage Renderer::readPixels(const FrameTarget& target) const {
+    if (!initialized_ || target.width <= 0 || target.height <= 0) {
+        return {};
+    }
+    RgbaImage image{.width = target.width, .height = target.height, .pixels = {}};
+    const auto row = static_cast<std::size_t>(target.width) * 4;
+    std::vector<std::uint8_t> raw(row * static_cast<std::size_t>(target.height));
+    glNamedFramebufferReadBuffer(target.framebuffer,
+                                 target.framebuffer == 0 ? GL_BACK : GL_COLOR_ATTACHMENT0);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, target.framebuffer);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, target.width, target.height, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    // OpenGL rows start at the bottom; the window's alpha is not meaningful.
+    image.pixels.resize(raw.size());
+    for (int y = 0; y < target.height; ++y) {
+        std::memcpy(image.pixels.data() + static_cast<std::size_t>(y) * row,
+                    raw.data() + static_cast<std::size_t>(target.height - 1 - y) * row, row);
+    }
+    for (std::size_t i = 3; i < image.pixels.size(); i += 4) {
+        image.pixels[i] = 255;
+    }
+    return image;
 }
 
 void Renderer::renderFrame(const FrameTarget& target, const FrameInput& input) {
@@ -814,17 +1065,17 @@ void Renderer::renderAtmosphere(const FrameInput& input)
 {
     Impl& r = *impl_;
     r.updateAtmosphere(input.weather.aerosolVisibilityM, stats_);
-    glBindTextureUnit(0, r.transmittance.id());
-    glBindTextureUnit(1, r.multiScatter.id());
+    glBindTextureUnit(0, r.transmittanceTex.id());
+    glBindTextureUnit(1, r.multiScatterTex.id());
     glUseProgram(r.shaders.program(kSkyView));
-    glBindImageTexture(0, r.skyView.id(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(0, r.skyViewTex.id(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glDispatchCompute(dispatchSize(kSkyViewW, 8), dispatchSize(kSkyViewH, 8), 1);
     glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT);
-    glBindTextureUnit(2, r.skyView.id());
+    glBindTextureUnit(2, r.skyViewTex.id());
     glUseProgram(r.shaders.program(kSkyIrradiance));
     glDispatchCompute(1, 1, 1);
     glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
-    glBindTextureUnit(3, r.moonAlbedo.id());
+    glBindTextureUnit(3, r.moonAlbedoTex.id());
     stats_.drawCalls += 2;
 }
 
