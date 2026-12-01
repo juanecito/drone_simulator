@@ -166,9 +166,13 @@ NetResult<std::optional<CachedPayload>> DiskCache::get(std::string_view provider
         return std::optional<CachedPayload>{};
     }
     payload.stale = payload.entry.expiresAtUnixS && nowUnixS >= *payload.entry.expiresAtUnixS;
-    payload.entry.lastAccessUnixS = nowUnixS;
-    if (auto touched = fromCommon(index_->touch(provider, key, nowUnixS)); !touched) {
-        return std::unexpected(touched.error());
+    // The LRU order needs no finer time than this: a tile read again and again (terrain
+    // streaming) is written to the index once a minute, not on every read.
+    if (nowUnixS - payload.entry.lastAccessUnixS >= kTouchIntervalS) {
+        payload.entry.lastAccessUnixS = nowUnixS;
+        if (auto touched = fromCommon(index_->touch(provider, key, nowUnixS)); !touched) {
+            return std::unexpected(touched.error());
+        }
     }
     return std::optional{std::move(payload)};
 }

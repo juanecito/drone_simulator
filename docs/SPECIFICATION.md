@@ -1001,6 +1001,11 @@ user (or use `--db <path>` for testing).
 
 The tile cache index lives in a separate `cache.db` (tiles: provider, key, path, size,
 etag, last_modified, content_hash, last_access, pinned) so the cache can be wiped independently.
+Its version 2 adds `tile_totals` (entries, bytes and pinned bytes per provider), kept by
+triggers on `tiles`, so the size shown in Settings › Cache and the eviction check after each
+download do not scan the index. The cache connection uses `PRAGMA synchronous = NORMAL` (WAL:
+no fsync per commit; a power loss can only forget the last index updates), and a cache hit
+writes the access time at most once a minute per entry.
 
 ```sql
 CREATE TABLE schema_version (version INTEGER NOT NULL);

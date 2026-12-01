@@ -483,6 +483,24 @@ TEST(DiskCache, UsagePerProviderAndReleasingPins) {
     fs::remove_all(dir);
 }
 
+// Terrain streaming reads the same tiles many times: the index records the access time at
+// most once a minute per entry.
+TEST(DiskCache, AccessTimeIsWrittenAtMostOncePerInterval) {
+    const fs::path dir = tempDir("cache_touch");
+    InMemoryCacheIndex index;
+    DiskCache cache(dir, index, 1 << 20);
+    ASSERT_TRUE(cache.put("p", "k", "payload", {}, 1000));
+    const std::int64_t soon = 1000 + DiskCache::kTouchIntervalS - 1;
+    ASSERT_TRUE(cache.get("p", "k", soon).value());
+    EXPECT_EQ(index.find("p", "k").value()->lastAccessUnixS, 1000);
+    const std::int64_t later = 1000 + DiskCache::kTouchIntervalS;
+    auto got = cache.get("p", "k", later);
+    ASSERT_TRUE(got && *got);
+    EXPECT_EQ((*got)->entry.lastAccessUnixS, later);
+    EXPECT_EQ(index.find("p", "k").value()->lastAccessUnixS, later);
+    fs::remove_all(dir);
+}
+
 TEST(DiskCache, ExpiryAndDamagedFiles) {
     const fs::path dir = tempDir("cache2");
     InMemoryCacheIndex index;
