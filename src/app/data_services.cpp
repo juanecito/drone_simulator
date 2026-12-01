@@ -143,6 +143,17 @@ common::Result<std::unique_ptr<DataServices>> DataServices::create(
     if (cacheDb) {
         (void)storage::ensurePrivateFile(options.dataDirectory / "cache.db");
         d->cacheStorage_ = std::move(*cacheDb);
+        // Every cache hit writes the access time: with WAL, NORMAL syncs at checkpoints
+        // instead of at every commit (an fsync each). Still consistent after a crash; a power
+        // loss may forget the last updates, which only cost a download again.
+        if (auto fast = d->cacheStorage_
+                            ->submit([](storage::DbConnection& c) {
+                                return c.execute("PRAGMA synchronous = NORMAL");
+                            })
+                            .get();
+            !fast) {
+            log::warn("Tile cache index: {}", fast.error().message);
+        }
         d->cacheIndex_ = std::make_unique<storage::StorageCacheIndex>(*d->cacheStorage_);
     } else {
         log::warn("Tile cache index in memory only: {}", cacheDb.error().message);

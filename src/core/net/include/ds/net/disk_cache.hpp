@@ -119,10 +119,15 @@ struct PayloadMeta {
 /// least recently used unpinned entries until the total size is within the limit. Thread-safe.
 class DiskCache {
 public:
+    /// @brief get() updates an entry's access time (LRU) only when the stored one is at least
+    /// this old, in seconds.
+    static constexpr std::int64_t kTouchIntervalS = 60;
+
     /// @brief Cache under @p root (created on first write) with @p index and a size limit.
     DiskCache(std::filesystem::path root, CacheIndex& index, std::uint64_t limitBytes);
 
-    /// @brief Cached payload for (@p provider, @p key), touching its access time.
+    /// @brief Cached payload for (@p provider, @p key). Updates its access time if the stored
+    /// one is kTouchIntervalS or more older than @p nowUnixS.
     [[nodiscard]] NetResult<std::optional<CachedPayload>> get(std::string_view provider,
                                                               std::string_view key,
                                                               std::int64_t nowUnixS);

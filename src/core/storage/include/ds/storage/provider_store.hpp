@@ -103,7 +103,7 @@ public:
     [[nodiscard]] StorageResult<void> remove(std::string_view provider, std::string_view key);
     /// @brief See net::CacheIndex::list().
     [[nodiscard]] StorageResult<std::vector<net::CacheEntry>> list(std::string_view provider);
-    /// @brief See net::CacheIndex::usage(): one aggregate query.
+    /// @brief See net::CacheIndex::usage(): reads the totals kept by triggers (`tile_totals`).
     [[nodiscard]] StorageResult<std::vector<net::CacheUsage>> usage();
 
 private:

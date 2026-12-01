@@ -441,10 +441,15 @@ StorageResult<std::optional<net::CacheEntry>> CacheIndexStore::find(std::string_
 
 StorageResult<void> CacheIndexStore::put(const net::CacheEntry& e) {
     auto q = connection_->prepare(
-        "INSERT OR REPLACE INTO tiles (provider, key, path, size, content_type, etag, "
+        // An UPSERT, not INSERT OR REPLACE: the totals triggers must see the update.
+        "INSERT INTO tiles (provider, key, path, size, content_type, etag, "
         "last_modified, content_hash, stored_at, last_access, expires_at, pinned) VALUES "
         "(:provider, :key, :path, :size, :type, :etag, :modified, :hash, :stored, :access, "
-        ":expires, :pinned)");
+        ":expires, :pinned) ON CONFLICT (provider, key) DO UPDATE SET path = excluded.path, "
+        "size = excluded.size, content_type = excluded.content_type, etag = excluded.etag, "
+        "last_modified = excluded.last_modified, content_hash = excluded.content_hash, "
+        "stored_at = excluded.stored_at, last_access = excluded.last_access, "
+        "expires_at = excluded.expires_at, pinned = excluded.pinned");
     if (!q) {
         return std::unexpected(q.error());
     }
@@ -523,9 +528,8 @@ StorageResult<std::vector<net::CacheEntry>> CacheIndexStore::list(std::string_vi
 
 StorageResult<std::vector<net::CacheUsage>> CacheIndexStore::usage() {
     auto q = connection_->prepare(
-        "SELECT provider, COUNT(*), COALESCE(SUM(size), 0), COALESCE(SUM(pinned != 0), 0), "
-        "COALESCE(SUM(CASE WHEN pinned != 0 THEN size ELSE 0 END), 0) FROM tiles "
-        "GROUP BY provider ORDER BY provider");
+        "SELECT provider, entries, bytes, pinned_entries, pinned_bytes FROM tile_totals "
+        "WHERE entries > 0 ORDER BY provider");
     if (!q) {
         return std::unexpected(q.error());
     }

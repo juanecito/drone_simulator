@@ -628,6 +628,66 @@ TEST(StorageCacheIndex, UsageIsAggregatedPerProvider) {
     EXPECT_EQ(usage->front().provider, "ign");  // Sorted by provider key.
     EXPECT_EQ(usage->front().entries, 4);
     EXPECT_EQ(usage->front().pinnedEntries, 2);
+
+    // The totals follow replacements, pins and removals (triggers on `tiles`).
+    const auto sameAsReference = [&] {
+        const auto got = store.usage();
+        const auto want = reference.usage();
+        ASSERT_TRUE(got && want);
+        ASSERT_EQ(got->size(), want->size());
+        for (std::size_t i = 0; i < got->size(); ++i) {
+            EXPECT_EQ((*got)[i].provider, (*want)[i].provider);
+            EXPECT_EQ((*got)[i].entries, (*want)[i].entries);
+            EXPECT_EQ((*got)[i].bytes, (*want)[i].bytes);
+            EXPECT_EQ((*got)[i].pinnedEntries, (*want)[i].pinnedEntries);
+            EXPECT_EQ((*got)[i].pinnedBytes, (*want)[i].pinnedBytes);
+        }
+    };
+    ds::net::CacheEntry bigger = **store.find("osm", "k0");
+    bigger.sizeBytes = 5000;
+    ASSERT_TRUE(store.put(bigger));  // Same key: replaced, counted once.
+    ASSERT_TRUE(reference.put(bigger));
+    sameAsReference();
+    ASSERT_TRUE(*store.setPinned("osm", "k1", true));
+    ASSERT_TRUE(*reference.setPinned("osm", "k1", true));
+    ASSERT_TRUE(*store.setPinned("osm", "k0", false));
+    ASSERT_TRUE(*reference.setPinned("osm", "k0", false));
+    sameAsReference();
+    ASSERT_TRUE(store.touch("ign", "k8", 999));  // The access time changes no total.
+    sameAsReference();
+    for (int k = 0; k < 4; ++k) {  // A provider with nothing left disappears.
+        ASSERT_TRUE(store.remove("ot", std::format("k{}", 4 + k)));
+        ASSERT_TRUE(reference.remove("ot", std::format("k{}", 4 + k)));
+    }
+    sameAsReference();
+    EXPECT_EQ(store.usage()->size(), 2U);
+}
+
+// A cache.db of version 1 gets its totals computed when it is migrated to version 2.
+TEST(StorageCacheIndex, TotalsAreFilledWhenMigratingAnExistingCache) {
+    DbConnection db = memoryDb();
+    ASSERT_TRUE(migrate(db, cacheSchemaMigrations().first(1)));
+    for (int i = 0; i < 3; ++i) {
+        auto q = db.prepare(
+            "INSERT INTO tiles (provider, key, path, size, content_hash, stored_at, "
+            "last_access, pinned) VALUES ('ot', :key, 'p', :size, 'h', 1, 1, :pinned)");
+        ASSERT_TRUE(q);
+        q->bindValue(QStringLiteral(":key"), QString::number(i));
+        q->bindValue(QStringLiteral(":size"), 10 * (i + 1));
+        q->bindValue(QStringLiteral(":pinned"), i == 2 ? 1 : 0);
+        ASSERT_TRUE(execute(*q));
+    }
+    auto report = migrate(db, cacheSchemaMigrations());
+    ASSERT_TRUE(report) << report.error().message;
+    EXPECT_EQ(report->fromVersion, 1);
+    EXPECT_EQ(report->toVersion, 2);
+    const auto usage = CacheIndexStore(db).usage();
+    ASSERT_TRUE(usage);
+    ASSERT_EQ(usage->size(), 1U);
+    EXPECT_EQ(usage->front().entries, 3);
+    EXPECT_EQ(usage->front().bytes, 60U);
+    EXPECT_EQ(usage->front().pinnedEntries, 1);
+    EXPECT_EQ(usage->front().pinnedBytes, 30U);
 }
 
 TEST(StorageAdapters, LedgerAndCacheIndexThroughServices) {
@@ -635,7 +695,7 @@ TEST(StorageAdapters, LedgerAndCacheIndexThroughServices) {
     ASSERT_TRUE(userDb) << userDb.error().message;
     auto cacheDb = StorageService::start({std::nullopt, cacheSchemaMigrations()});
     ASSERT_TRUE(cacheDb) << cacheDb.error().message;
-    EXPECT_EQ((*cacheDb)->info().migration.toVersion, 1);
+    EXPECT_EQ((*cacheDb)->info().migration.toVersion, 2);
     const std::array presets{providerFixture("ot", "OT")};
     ASSERT_TRUE((*userDb)
                     ->submit([&](DbConnection& c) { return ProviderStore(c).syncBuiltin(presets); })
