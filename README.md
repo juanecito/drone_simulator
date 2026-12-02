@@ -8,6 +8,8 @@ astronomically correct day/night sky.
 
 ![image alt text](docs/img/screenshot_drone_simulator2.png)
 
+![image alt text](docs/img/screenshot_drone_simulator3.png)
+
 - **Language:** C++23 · **GUI:** Qt 6 Widgets · **Graphics:** OpenGL 4.5 core
 - **Build:** CMake + Ninja · **Tests:** GoogleTest + CTest · **Docs:** Doxygen + Markdown
 - **Platform:** Debian 13 (amd64), distributed as a `.deb` package installed in `/opt/drone_simulator`

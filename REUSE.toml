@@ -14,6 +14,7 @@ path = [
     "docs/**.md",
     "docs/img/screenshot_drone_simulator.png",
     "docs/img/screenshot_drone_simulator2.png",
+    "docs/img/screenshot_drone_simulator3.png",
     "packaging/linux/drone-simulator.desktop",
     "packaging/debian/copyright",
     "packaging/debian/changelog",
