@@ -1,5 +1,19 @@
 # OpenGL in Drone Simulator
 
+| Field            | Value |
+|------------------|-------|
+| Document         | OpenGL in Drone Simulator — technical reference |
+| Document version | 1.1 |
+| Software version | Drone Simulator 0.5.0, `main` branch at commit `486b603` |
+| Date             | 2026-12-02 |
+| Author           | Juan Maria Gomez Lopez |
+| License          | MIT — Copyright (c) 2026 Juan Maria Gomez Lopez (see [`LICENSE`](../LICENSE)) |
+| Translations     | Spanish: [OPENGL_es.md](OPENGL_es.md) ([PDF](OPENGL_es.pdf)) |
+
+**History.** 1.0 (2026-12-01): the single OpenGL context and the HUD drawn by the renderer.
+1.1 (2026-12-02): reviewed against the code, more precise values throughout, acronyms annex,
+Spanish translation.
+
 How the application uses OpenGL: how the context is created and checked, how Qt and the
 Qt-free renderer share it, which GPU objects exist and who owns them, how shaders are built,
 and what every pass of a frame does on the GPU, binding by binding.
@@ -44,6 +58,8 @@ Markdown editors draw them. Build a PDF with the diagrams drawn with
 21. [Caches, eviction and GPU memory](#21-caches-eviction-and-gpu-memory)
 22. [Debugging, statistics and tests](#22-debugging-statistics-and-tests)
 23. [Source map](#23-source-map)
+
+[Annex A. Acronyms and abbreviations](#annex-a-acronyms-and-abbreviations)
 
 ## 1. Overview
 
@@ -251,8 +267,9 @@ bar through `Viewport::glReady` as `OpenGL <major>.<minor> — <renderer>`. The 
 version lives in one place, `Renderer::kRequiredMajor` / `kRequiredMinor`
 (`renderer.hpp`), which `main.cpp` and the probe also use.
 
-`loadResources()` (shaders, buffers, LUT textures, Moon albedo) runs only when the viewport
-has a scene; a viewport without one only clears its window (`Renderer::renderFrame(target)`).
+`loadResources()` (shaders, buffers, LUT textures, the Moon albedo map
+`assets/sky/moon_albedo.pgm`) runs only when the viewport has a scene; a viewport without one
+only clears its window (`Renderer::renderFrame(target)`).
 
 ## 4. Loading functions without Qt: glad
 
@@ -641,8 +658,8 @@ Every block has a C++ mirror in `renderer.cpp` (stars: `sky_model.hpp`). `FrameU
 `static_assert` on their size, so a field added on one side and not the other is caught at
 compile time; `AtmosphereUniforms` (six `vec4`) and `ExposureHeader` have none. Every member of
 a UBO is a `vec4`, a `mat4` or an array of them, so the std140 and C++ layouts agree without
-any padding rule coming into play. The GLSL side
-carries a comment that names the C++ struct.
+any padding rule coming into play. The GLSL side carries a comment that names the C++
+struct.
 
 | Block | C++ mirror | Main fields | Written |
 |---|---|---|---|
@@ -994,8 +1011,8 @@ Precipitation types reach the GPU as a code in `WeatherUniforms.precip.x`: 0 non
 one for the main view and one shared by the insets (drawn one after the other). The two insets
 have the same logical size, so the set is normally reused; at a fractional device pixel ratio
 their rounded widths can differ by one pixel, and the set is then rebuilt between them. Targets
-are rebuilt only when the
-size or the sample count changes. Framebuffer completeness is checked after every rebuild.
+are rebuilt only when the size or the sample count changes. Framebuffer completeness is
+checked after every rebuild.
 
 ```mermaid
 flowchart LR
@@ -1055,6 +1072,9 @@ Points to note:
   main view's exposure.
 - **sRGB.** `GL_FRAMEBUFFER_SRGB` is disabled: `tonemap.frag` encodes sRGB itself and adds
   ±0.5/255 of dither against banding.
+- **The tone map writes to a rectangle.** `glViewport(view.x, glY, w, h)` with
+  `glY = target.height − view.y − h`, because Qt rectangles count from the top and OpenGL from
+  the bottom. `u_offset` (location 0) tells the shader where its rectangle starts.
 
 The numbers behind the diagram (`histogram.comp`, `exposure.comp`, `tonemap.frag`; the CPU
 copy of the formulas is `exposure.cpp`):
@@ -1070,9 +1090,6 @@ copy of the formulas is `exposure.cpp`):
 | Mesopic blend | photopic weight `clamp((log₁₀ L + 2.5) / 3, 0, 1)`: full colour above ≈ 3 cd/m², fully scotopic (desaturated, blue-shifted by (0.85, 0.95, 1.15)) below ≈ 0.003 cd/m² |
 | Curve | ACES fit by Narkowicz (2015), then the sRGB transfer function |
 | Lens drops | only when `u_lens.x` (wetness) > 0: drops on a grid of cells one eighth of the view's height |
-- **The tone map writes to a rectangle.** `glViewport(view.x, glY, w, h)` with
-  `glY = target.height − view.y − h`, because Qt rectangles count from the top and OpenGL from
-  the bottom. `u_offset` (location 0) tells the shader where its rectangle starts.
 
 ## 18. Insets and the 2D overlay (HUD)
 
@@ -1348,3 +1365,54 @@ chunk (`levelBias`), rather than leaving holes.
 | Terrain vertex and chunk | `src/core/terrain/include/ds/terrain/chunk.hpp` |
 | GLSL | `assets/shaders/` |
 | glad loader | `third_party/glad` |
+
+## Annex A. Acronyms and abbreviations
+
+| Term | Meaning | Where |
+|---|---|---|
+| ACES | Academy Color Encoding System; here its filmic tone curve, in the fit by Narkowicz (2015) | §17 |
+| AMD | Advanced Micro Devices, GPU vendor | §7 |
+| AMSL | Above Mean Sea Level | §10 |
+| CCW | Counter-clockwise (winding of front faces) | §19 |
+| CPU | Central Processing Unit | throughout |
+| DSA | Direct State Access: OpenGL 4.5 functions (`glCreate*`, `glNamed*`, `glTexture*`) that change an object without binding it | §1, §6 |
+| EGL | Khronos interface between OpenGL and the native window system (Wayland, embedded) | §4 |
+| EGSR | Eurographics Symposium on Rendering | §13 |
+| EV, EV100 | Exposure Value; EV100 is the exposure value at ISO 100 | §17 |
+| FBO | Framebuffer Object | §6, §17, §18 |
+| GL | OpenGL (Open Graphics Library) | throughout |
+| glad | OpenGL function loader generator (a name, not an acronym) | §4 |
+| GLSL | OpenGL Shading Language | §7 |
+| glTF | GL Transmission Format (Khronos 3D model format) | §23 |
+| GLX | OpenGL Extension to the X Window System | §4 |
+| GPU | Graphics Processing Unit | throughout |
+| GUI | Graphical User Interface; the GUI thread is Qt's main thread | §2, §5 |
+| HDR | High Dynamic Range | §1, §17 |
+| HUD | Head-Up Display: the instruments drawn over the 3D view | §18 |
+| KHR | Khronos: prefix of extensions ratified by the Khronos Group (`GL_KHR_debug`) | §4, §22 |
+| LRU | Least Recently Used (eviction order) | §15, §21 |
+| LUT | Look-Up Table, here a texture of precomputed values | §13 |
+| MSAA | Multisample Anti-Aliasing | §17, §18 |
+| NDC | Normalised Device Coordinates (−1 … 1), as in `v_ndc` | §7 |
+| OBJ | Wavefront OBJ 3D model format | §23 |
+| PCF | Percentage-Closer Filtering (soft shadow edges) | §14 |
+| PDF | Portable Document Format | header |
+| PGM | Portable GrayMap image (`moon_albedo.pgm`) | §3 |
+| RAII | Resource Acquisition Is Initialisation: an object owns a resource and frees it in its destructor | §6 |
+| Rec. 709 | ITU-R Recommendation BT.709: HD television primaries, whose luminance weights `luminance()` uses | §7 |
+| SDF | Signed Distance Field | §18 |
+| sRGB | Standard RGB colour space (IEC 61966-2-1) and its transfer curve | §17, §18 |
+| SSBO | Shader Storage Buffer Object | §10 |
+| std140, std430 | Standard memory layouts of GLSL uniform and storage blocks | §10 |
+| UBO | Uniform Buffer Object | §10 |
+| UTF-8 | Unicode Transformation Format, 8-bit | §22 |
+| VAO | Vertex Array Object | §11 |
+| V-Sync | Vertical synchronisation: buffer swaps wait for the display refresh | §5, §20 |
+
+**Format names.** OpenGL internal formats list their channels, then the bits per channel,
+then the type: no suffix means unsigned normalised (0 … 1), `F` means floating point. So
+`R8` is one 8-bit channel, `R16F` one 16-bit float, `RGBA8` four 8-bit channels, `RGBA16F`
+and `RGBA32F` four 16- or 32-bit floats, `SRGB8_ALPHA8` sRGB-encoded colour with linear
+alpha, `DEPTH_COMPONENT32F` 32-bit float depth, and `DEPTH24_STENCIL8` 24-bit depth with an
+8-bit stencil. In vertex layouts `snorm16` is a signed 16-bit integer read as −1 … 1 and
+`unorm8` an unsigned 8-bit integer read as 0 … 1.

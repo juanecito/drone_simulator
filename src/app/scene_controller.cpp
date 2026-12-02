@@ -266,7 +266,9 @@ void SceneController::advance(double dtSeconds) {
     updateSky();
 }
 
-void SceneController::updateSky() { sky_.update(environment_.time, toGeodetic(camera_.position)); }
+void SceneController::updateSky() {
+    sky_.update(environment_.time, toGeodetic(camera_.position));
+}
 
 geo::Geodetic SceneController::toGeodetic(const glm::dvec3& world) const {
     return frame_.toGeodetic(geo::toEnu(geo::WorldPosition{world.x, world.y, world.z}));

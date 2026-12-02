@@ -326,6 +326,7 @@ void Viewport::renderScene(const graphics::FrameTarget& target) {
     clock_.restart();
     animationTime_ += dt;
 
+    // Hot reload shaders only in debug mode every 1s
     if (kHotReload && reloadClock_.elapsed() > 1000) {
         reloadClock_.restart();
         if (auto reloaded = renderer_->reloadChangedShaders(); !reloaded) {

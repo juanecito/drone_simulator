@@ -888,10 +888,12 @@ ExposureReadout Renderer::readExposure() const {
     glCopyNamedBufferSubData(r.exposureSsbo.id(), r.exposureReadback.id(), 0, 0,
                              sizeof(ExposureHeader));
     GLsync fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-    constexpr GLuint64 kTimeoutNs = 1'000'000'000;
+    constexpr GLuint64 kTimeoutNs = 100'000'000; // 100 milliseconds
     const GLenum waited = glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, kTimeoutNs);
     glDeleteSync(fence);
     if (waited == GL_TIMEOUT_EXPIRED || waited == GL_WAIT_FAILED) {
+        if (waited == GL_TIMEOUT_EXPIRED) log::warn("Exposure copy failed GL_TIMEOUT_EXPIRED");
+        if (waited == GL_WAIT_FAILED) log::error("Exposure copy failed GL_WAIT_FAILED");
         return {};
     }
     std::memcpy(&header, r.exposureMapped, sizeof(header));
