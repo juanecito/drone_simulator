@@ -837,8 +837,9 @@ Detalles del orden que los diagramas omiten:
   solo los visibles: un bloque fuera de la vista puede proyectar sombra dentro de ella) y llama
   a `chunkFor()`, así que un bloque puede subirse a la GPU por primera vez ahí.
 - **La pasada de terreno tiene dos bucles.** El primero descarta los bloques contra el frustum
-  y sube los visibles; después `OrthoTextures::prepare()` planifica las imágenes de toda la
-  vista de una vez; el segundo bucle dibuja.
+  y sube los visibles; después se ordenan del más cercano al más lejano y
+  `OrthoTextures::prepare()` planifica y sube las imágenes de toda la vista de una vez; el
+  segundo bucle dibuja, empezando por el bloque más cercano.
 - **Las vistas insertadas repiten casi todo.** Para su propia cámara, una vista insertada
   vuelve a escribir los bloques uniform, recalcula la LUT de vista del cielo y la irradiancia
   del cielo, y dibuja sus propias cascadas de sombras en el mismo mapa de sombras. Solo se
@@ -987,24 +988,25 @@ bloque está cubierto por 4 × 4 teselas (`kOrthoTilesPerChunk`). Cada tesela oc
 | Crecimiento | un array nuevo, más grande; las capas antiguas se copian con `glCopyImageSubData`, todos los niveles de mipmap |
 | Subidas | como mucho 16 por fotograma (`kUploadsPerFrame`), contando las resubidas de teselas reconstruidas con más datos |
 | Sustitución | hasta 3 niveles de antecesores (`kOrthoAncestorLevels`) |
-| Ajuste al presupuesto | `prepare()` sube `levelBias` hasta que las teselas distintas caben en el 75 % del límite de capas |
+| Ajuste al presupuesto | cada vista de un fotograma recibe una parte de las capas: la vista principal (la primera) 3/4, lo que deja sitio a las vistas insertadas y a los fotogramas siguientes; cada vista insertada, la mitad de lo que dejaron las vistas anteriores. `prepare()` sube `levelBias` hasta que las teselas de la vista y sus antecesores caben en su parte (las teselas que ya usa una vista anterior del fotograma no cuentan); una vista nunca sube teselas más allá de su parte |
+| Orden de subida | en `prepare()`, primero el nivel más basto y después los más finos; dentro de un nivel, del bloque más cercano al más lejano; `slotsFor()` nunca sube nada |
 
 ```mermaid
 flowchart TB
-    BF["beginFrame(streamer, frame)<br/>streamer nuevo -> olvida todas las teselas,<br/>conserva el array"] --> PR["prepare(bloques visibles)<br/>¿teselas por encima del 75 % de las capas? -> levelBias++<br/>(teselas más bastas en todas partes)"]
-    PR --> SF["slotsFor(bloque) para cada bloque dibujado"]
-    SF --> RES{"¿tesela residente<br/>y al día?"}
-    RES -- sí --> SLOT["ranura = (capa, 1, 0, 0)"]
-    RES -- "no, subidas < 16 en este fotograma" --> FREE{"¿capa libre?"}
+    BF["beginFrame(streamer, frame)<br/>streamer nuevo -> olvida todas las teselas,<br/>conserva el array"] --> PR["prepare(bloques visibles, el más cercano primero)<br/>¿teselas + sustitutas por encima de la parte de la vista? -> levelBias++<br/>(teselas más bastas en todas partes)"]
+    PR --> MK["marcar como usadas en este fotograma<br/>las teselas residentes de todos los niveles"]
+    MK --> LV["para cada nivel, el más basto primero,<br/>cada tesela de la más cercana a la más lejana"]
+    LV --> RES{"¿tesela construida,<br/>residente y al día?"}
+    RES -- "no residente, subidas < 16" --> FREE{"¿capa libre?"}
+    RES -- "residente, reconstruida desde entonces" --> UPL
     FREE -- sí --> UPL["glTextureSubImage3D, cada mipmap"]
     FREE -- "no: crecer x2 hasta presupuesto / GL_MAX_ARRAY_TEXTURE_LAYERS" --> GROW["array nuevo,<br/>glCopyImageSubData de las capas antiguas"]
     FREE -- "no: lleno" --> LRU["liberar la tesela usada hace más tiempo<br/>que no haga falta en este fotograma"]
     GROW --> UPL
     LRU --> UPL
-    UPL --> SLOT
-    RES -- "no, límite de subidas alcanzado" --> ANC["antecesor residente más cercano<br/>ranura = (capa, escala, desplazamiento)"]
-    SLOT --> SH["u_orthoSlots[16] (posición 6)<br/>unidad de textura 6"]
-    ANC --> SH
+    UPL --> LV
+    RES -- "sí, o 16 subidas alcanzadas" --> SF["slotsFor(bloque) para cada bloque dibujado:<br/>tesela residente más fina o antecesor<br/>ranura = (capa, escala, desplazamiento)"]
+    SF --> SH["u_orthoSlots[16] (posición 6)<br/>unidad de textura 6"]
 ```
 
 Un cambio del presupuesto de memoria (Ajustes) descarta el propio array (`setBudget()` →
@@ -1022,7 +1024,9 @@ derivadas de la posición continua en el bloque, de modo que la elección del mi
 costuras en los bordes de las teselas. La imagen se premultiplica por su cobertura y se mezcla
 sobre los materiales procedurales, así que el borde de un conjunto de datos se difumina
 suavemente. El fotograma nunca espera a las imágenes: las teselas que faltan muestran un
-antecesor más borroso y se van definiendo en los fotogramas siguientes.
+antecesor más borroso y se van definiendo en los fotogramas siguientes. Como los niveles más
+bastos se suben primero, unas pocas subidas dan a cada bloque visible una imagen sustituta,
+incluso justo después de que la cámara gire hacia un terreno cuyas teselas se habían liberado.
 
 ## 16. Objetos, agua, cielo, estrellas y precipitación
 

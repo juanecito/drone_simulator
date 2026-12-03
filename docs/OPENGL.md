@@ -807,8 +807,9 @@ Details of the order that the diagrams leave out:
   visible ones, a chunk outside the view can still cast into it) and calls `chunkFor()`, so a
   chunk can be uploaded there first.
 - **The terrain pass runs in two loops.** The first culls the chunks against the frustum and
-  uploads the visible ones; `OrthoTextures::prepare()` then plans the imagery for the whole
-  view at once; the second loop draws.
+  uploads the visible ones; they are then sorted nearest first, and
+  `OrthoTextures::prepare()` plans and uploads the imagery for the whole view at once; the
+  second loop draws, nearest chunk first.
 - **Insets repeat almost everything.** For its own camera an inset writes the uniform blocks
   again, recomputes the sky-view LUT and the sky irradiance, and renders its own shadow
   cascades into the same shadow map. It skips only the histogram, the exposure update and
@@ -948,24 +949,25 @@ covered by 4 × 4 tiles (`kOrthoTilesPerChunk`). Every tile occupies one layer.
 | Growth | a new, larger array; the old layers are copied with `glCopyImageSubData`, every mip level |
 | Uploads | at most 16 per frame (`kUploadsPerFrame`), counting re-uploads of tiles rebuilt with more data |
 | Fallback | up to 3 ancestor levels (`kOrthoAncestorLevels`) |
-| Budget fit | `prepare()` raises `levelBias` until the distinct tiles fit in 75 % of the layer limit |
+| Budget fit | each view of a frame gets a share of the layers: the main view (the first) 3/4, leaving room for the insets and the next frames; each inset half of what the earlier views left. `prepare()` raises `levelBias` until the view's tiles and their ancestors fit in its share (tiles an earlier view of the frame already uses cost nothing); a view never uploads beyond its share |
+| Upload order | in `prepare()`, coarsest level first, then finer levels, nearest chunk first within a level; `slotsFor()` never uploads |
 
 ```mermaid
 flowchart TB
-    BF["beginFrame(streamer, frame)<br/>new streamer -> forget all tiles,<br/>keep the array"] --> PR["prepare(visible chunks)<br/>tiles over 75 % of the layers? -> levelBias++<br/>(use coarser tiles everywhere)"]
-    PR --> SF["slotsFor(chunk) for each drawn chunk"]
-    SF --> RES{"tile resident<br/>and up to date?"}
-    RES -- yes --> SLOT["slot = (layer, 1, 0, 0)"]
-    RES -- "no, uploads < 16 this frame" --> FREE{"free layer?"}
+    BF["beginFrame(streamer, frame)<br/>new streamer -> forget all tiles,<br/>keep the array"] --> PR["prepare(visible chunks, nearest first)<br/>tiles + stand-ins over the view's share? -> levelBias++<br/>(use coarser tiles everywhere)"]
+    PR --> MK["mark resident tiles of every level<br/>as used this frame"]
+    MK --> LV["for each level, coarsest first,<br/>each tile nearest first"]
+    LV --> RES{"tile built,<br/>resident and up to date?"}
+    RES -- "not resident, uploads < 16" --> FREE{"free layer?"}
+    RES -- "resident, rebuilt since" --> UPL
     FREE -- yes --> UPL["glTextureSubImage3D, every mip"]
     FREE -- "no: grow x2 up to budget / GL_MAX_ARRAY_TEXTURE_LAYERS" --> GROW["new array,<br/>glCopyImageSubData old layers"]
     FREE -- "no: full" --> LRU["evict least recently used tile<br/>not needed this frame"]
     GROW --> UPL
     LRU --> UPL
-    UPL --> SLOT
-    RES -- "no, upload limit reached" --> ANC["nearest resident ancestor tile<br/>slot = (layer, scale, offset)"]
-    SLOT --> SH["u_orthoSlots[16] (location 6)<br/>texture unit 6"]
-    ANC --> SH
+    UPL --> LV
+    RES -- "yes, or 16 uploads reached" --> SF["slotsFor(chunk) for each drawn chunk:<br/>finest resident tile or ancestor<br/>slot = (layer, scale, offset)"]
+    SF --> SH["u_orthoSlots[16] (location 6)<br/>texture unit 6"]
 ```
 
 A change of the memory budget (Settings) drops the array itself (`setBudget()` → `clear()`);
@@ -981,7 +983,9 @@ slot at all, and the terrain then uses its procedural materials only.
 derivatives of the continuous chunk position, so mip selection has no seams at tile borders.
 Imagery is premultiplied by its coverage and blended over the procedural materials, so the
 edge of a dataset fades softly. The frame never waits for imagery: missing tiles show a
-blurrier ancestor and sharpen over the next frames.
+blurrier ancestor and sharpen over the next frames. Because the coarsest levels are uploaded
+first, a few uploads give every visible chunk a stand-in, even right after the camera turns
+towards terrain whose tiles were evicted.
 
 ## 16. Objects, water, sky, stars and precipitation
 

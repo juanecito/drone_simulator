@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <unordered_set>
 
 #include "ds/common/log.hpp"
 
@@ -48,6 +49,7 @@ void OrthoTextures::beginFrame(const terrain::OrthoStreamer* streamer, std::uint
         streamerId_ = id;
     }
     streamer_ = streamer;
+    firstView_ = frame != frame_;
     frame_ = frame;
     uploads_ = 0;
 }
@@ -77,26 +79,90 @@ void OrthoTextures::prepare(std::span<const terrain::ChunkId> chunks) {
     if (streamer_ == nullptr || !streamer_->source()) {
         return;
     }
-    // Distinct tiles with (possible) imagery at each raise of the level, until they fit with
-    // room to spare for the tiles of the next frames.
-    const int limit = layerLimit(streamer_->source()->options().tilePx);
-    std::vector<terrain::OrthoTileKey> keys;
+    // Layers this view may take besides those the earlier views of the frame use: the main
+    // view (the first) leaves a quarter for the insets and for the tiles of the next frames;
+    // an inset takes half of what is left, so that the next inset finds room too.
+    const auto limit = static_cast<std::size_t>(layerLimit(streamer_->source()->options().tilePx));
+    std::size_t taken = 0;
+    for (const auto& [key, r] : resident_) {
+        taken += r.lastUsed == frame_ ? 1U : 0U;
+    }
+    const std::size_t room = firstView_ ? limit * 3 / 4 : (limit - std::min(taken, limit)) / 2;
+
+    // Tiles with (possible) imagery, in the order of the chunks (nearest first).
+    std::vector<terrain::OrthoTileKey> tiles;
     for (const terrain::ChunkId& id : chunks) {
         for (const terrain::OrthoTileKey& key : terrain::OrthoStreamer::tilesOf(id)) {
             if (streamer_->find(key) != terrain::OrthoTileState::Empty) {
-                keys.push_back(key);
+                tiles.push_back(key);
             }
         }
     }
-    for (; bias_ < kMaxFallbackLevels; ++bias_) {
-        std::ranges::sort(keys);
-        const auto [first, last] = std::ranges::unique(keys);
-        keys.erase(first, last);
-        if (4 * keys.size() <= 3 * static_cast<std::size_t>(limit)) {
-            break;
-        }
+    // The tiles the frame may show with a level bias, by level from the finest, nearest first,
+    // and how many layers they cost beyond those the earlier views of the frame use.
+    using Levels = std::vector<std::vector<terrain::OrthoTileKey>>;
+    const auto plan = [&](int bias, Levels& levels) {
+        levels.clear();
+        std::size_t cost = 0;
+        std::unordered_set<terrain::OrthoTileKey, terrain::OrthoTileKeyHash> seen;
+        std::vector<terrain::OrthoTileKey> keys = tiles;
         for (terrain::OrthoTileKey& key : keys) {
-            key = key.parent();
+            for (int m = 0; m < bias; ++m) {
+                key = key.parent();
+            }
+        }
+        for (int m = bias; m <= kMaxFallbackLevels; ++m) {
+            std::vector<terrain::OrthoTileKey>& level = levels.emplace_back();
+            for (terrain::OrthoTileKey& key : keys) {
+                if (seen.insert(key).second &&
+                    streamer_->find(key) != terrain::OrthoTileState::Empty) {
+                    level.push_back(key);
+                    const auto it = resident_.find(key);
+                    cost += it == resident_.end() || it->second.lastUsed != frame_ ? 1U : 0U;
+                }
+                key = key.parent();
+            }
+        }
+        return cost;
+    };
+    // Raise the level until the tiles and their stand-ins fit (if even the coarsest do not,
+    // the nearest get the room).
+    Levels levels;
+    while (plan(bias_, levels) > room && bias_ < kMaxFallbackLevels) {
+        ++bias_;
+    }
+    // Resident tiles are marked as used, so that no upload of this frame takes their layer.
+    std::size_t owned = 0;
+    for (const auto& level : levels) {
+        for (const terrain::OrthoTileKey& key : level) {
+            if (const auto it = resident_.find(key); it != resident_.end()) {
+                owned += it->second.lastUsed != frame_ ? 1U : 0U;
+                it->second.lastUsed = frame_;
+            }
+        }
+    }
+    // Uploads, coarsest level first: a few stand-ins cover the whole view at once, then the
+    // detail follows, nearest first. Spending the frame's uploads on the detail of the first
+    // chunks instead would leave the others without any image until their turn.
+    for (auto level = levels.rbegin(); level != levels.rend(); ++level) {
+        for (const terrain::OrthoTileKey& key : *level) {
+            if (uploads_ >= kUploadsPerFrame) {
+                return;
+            }
+            std::shared_ptr<const terrain::OrthoTile> tile;
+            if (streamer_->find(key, &tile) != terrain::OrthoTileState::Ready) {
+                continue;  // Not built yet.
+            }
+            if (const auto it = resident_.find(key); it == resident_.end()) {
+                if (owned >= room || upload(key, *tile) < 0) {
+                    return;  // This view's share, or every layer, is used.
+                }
+                ++owned;
+            } else if (it->second.serial != tile->serial) {
+                // Rebuilt with more data since it was uploaded.
+                write(it->second.layer, *tile);
+                it->second.serial = tile->serial;
+            }
         }
     }
 }
@@ -207,23 +273,12 @@ bool OrthoTextures::slotsFor(const terrain::ChunkId& id, OrthoSlots& slots) {
         for (int m = 0; m < bias_; ++m) {
             k = k.parent();  // Over the budget: coarser tiles for every chunk.
         }
+        // The finest resident tile (prepare() uploaded what the frame allows).
         for (int m = bias_; m <= kMaxFallbackLevels; ++m, k = k.parent()) {
-            std::shared_ptr<const terrain::OrthoTile> tile;
-            const terrain::OrthoTileState state = streamer_->find(k, &tile);
-            if (state == terrain::OrthoTileState::Empty) {
+            if (streamer_->find(k) == terrain::OrthoTileState::Empty) {
                 break;  // No imagery here at all.
             }
-            int layer = residentLayer(k);
-            if (layer < 0 && state == terrain::OrthoTileState::Ready) {
-                layer = upload(k, *tile);
-            } else if (layer >= 0 && state == terrain::OrthoTileState::Ready &&
-                       uploads_ < kUploadsPerFrame) {
-                // Rebuilt with more data since it was uploaded.
-                if (Resident& r = resident_.at(k); r.serial != tile->serial) {
-                    write(layer, *tile);
-                    r.serial = tile->serial;
-                }
-            }
+            const int layer = residentLayer(k);
             if (layer < 0) {
                 continue;  // Not on the GPU yet: try the parent.
             }
