@@ -22,6 +22,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <numbers>
 #include <span>
 #include <utility>
@@ -178,11 +179,20 @@ protected:
         }
         input.terrain.chunks = chunks;
         input.terrain.ortho = ortho_.get();
-        for (int frame = 0; frame < 12; ++frame) {
+        for (int frame = 0; frame < frames_; ++frame) {
             input.resetExposure = frame == 0;
             input.dtSeconds = 1.0;
             renderer_->renderFrame(
                 {.framebuffer = fbo_->handle(), .width = kWidth, .height = kHeight}, input);
+            if (inset_) {
+                graphics::FrameInput insetInput = input;
+                insetInput.camera = *inset_;
+                insetInput.dtSeconds = 0.0;
+                insetInput.resetExposure = false;
+                renderer_->renderInset(
+                    {.framebuffer = fbo_->handle(), .width = kWidth, .height = kHeight},
+                    {.x = 0, .y = 0, .width = kWidth / 2, .height = kHeight / 2}, insetInput);
+            }
         }
         return fbo_->toImage().convertToFormat(QImage::Format_RGB32);
     }
@@ -215,6 +225,9 @@ protected:
     graphics::WeatherView weather_;
     double lensWetness_ = 0.0;
     terrain::ChunkLayout layout_;
+    int frames_ = 12;  // Frames drawn by renderScene() (the image is the last one).
+    // Camera of an inset drawn after each frame by renderScene() in the top-left quarter.
+    std::optional<graphics::Camera> inset_;
     common::WorkerPool pool_{4};
     std::shared_ptr<const terrain::ProceduralSource> source_;
     std::unique_ptr<terrain::TerrainStreamer> streamer_;
@@ -676,6 +689,85 @@ TEST_F(SceneRenderTest, OrthophotoIsDrapedOverTheTerrainWithinTheGpuBudget) {
     EXPECT_GT(renderer_->lastStats().orthoTiles, 0U);
     EXPECT_GT(average(small, 0.1, 0.3, 0.4, 0.7).r, average(small, 0.1, 0.3, 0.4, 0.7).g)
         << "imagery still shown";
+}
+
+TEST_F(SceneRenderTest, OrthophotoStandInsCoverTheViewInTheFirstFrame) {
+    // More tiles than one frame may upload: coarser stand-ins go first, so every chunk with
+    // imagery shows it at once (blurred), never the materials while its turn comes.
+    exposure_ = {.mode = graphics::ExposureMode::Manual, .manualEv100 = 12.0};
+    const geo::Geodetic origin{40.4, -3.7, 650.0};
+    const auto utm = geo::toUtm(origin.latitudeDeg, origin.longitudeDeg);
+    ASSERT_TRUE(utm);
+    test::TempDir dir("ortho_first_frame");
+    test::ImageSpec spec;
+    spec.width = 1200;
+    spec.height = 1200;
+    spec.geoTransform = {utm->easting - 600.0, 1.0, 0.0, utm->northing + 600.0, 0.0, -1.0};
+    spec.epsg = 32630;
+    spec.value = [](int i, int /*j*/, int b) {
+        const bool west = i < 600;
+        return b == 0 ? (west ? 200 : 10) : b == 1 ? 10 : (west ? 10 : 200);
+    };
+    test::writeImage(dir / "ortho.tif", spec);
+    const std::filesystem::path file = dir / "ortho.tif";
+    auto source = terrain::OrthophotoSource::open(std::span(&file, 1), {}, origin);
+    ASSERT_TRUE(source) << source.error().message;
+    ortho_ = std::make_unique<terrain::OrthoStreamer>(*source, layout_, pool_);
+
+    const double ground = source_->height(0.0, 0.0);
+    const graphics::Camera camera = graphics::cameraFromAxes(
+        {0.0, ground + 400.0, 0.0}, {0.0, -1.0, 0.0}, {0.0, 0.0, -1.0}, 1.2);
+    frames_ = 1;
+    const QImage image = renderScene("2026-06-21T12:00:00Z", camera, {});
+    save(image, "ortho_first_frame.png");
+    EXPECT_GT(renderer_->lastStats().orthoTiles, 0U);
+    for (const double y : {0.15, 0.45, 0.75}) {
+        const Luma west = average(image, 0.05, y, 0.35, y + 0.1);
+        const Luma east = average(image, 0.65, y, 0.95, y + 0.1);
+        EXPECT_GT(west.r, west.g + 20) << "imagery (red) in the west at y = " << y;
+        EXPECT_GT(east.b, east.g + 20) << "imagery (blue) in the east at y = " << y;
+    }
+}
+
+TEST_F(SceneRenderTest, OrthophotoInInsetsLookingAwayFromTheMainView) {
+    // The main view (red half of the image) must leave GPU layers for an inset looking at
+    // what it does not see (blue half), as the behind and top views do in chase mode.
+    exposure_ = {.mode = graphics::ExposureMode::Manual, .manualEv100 = 12.0};
+    const geo::Geodetic origin{40.4, -3.7, 650.0};
+    const auto utm = geo::toUtm(origin.latitudeDeg, origin.longitudeDeg);
+    ASSERT_TRUE(utm);
+    test::TempDir dir("ortho_inset");
+    test::ImageSpec spec;  // 4 km at 4 m/px.
+    spec.width = 1000;
+    spec.height = 1000;
+    spec.geoTransform = {utm->easting - 2000.0, 4.0, 0.0, utm->northing + 2000.0, 0.0, -4.0};
+    spec.epsg = 32630;
+    spec.value = [](int i, int /*j*/, int b) {
+        const bool west = i < 500;
+        return b == 0 ? (west ? 200 : 10) : b == 1 ? 10 : (west ? 10 : 200);
+    };
+    test::writeImage(dir / "ortho.tif", spec);
+    const std::filesystem::path file = dir / "ortho.tif";
+    auto source = terrain::OrthophotoSource::open(std::span(&file, 1), {}, origin);
+    ASSERT_TRUE(source) << source.error().message;
+    ortho_ = std::make_unique<terrain::OrthoStreamer>(*source, layout_, pool_);
+
+    // A budget the main view alone would fill: it needs 9 tiles even at the coarsest level.
+    graphics::RenderSettings settings;
+    settings.orthoBudgetBytes = 9 * terrain::OrthoTile::bytesFor(terrain::kOrthoTilePx);
+    renderer_->setSettings(settings);
+    const double ground = source_->height(0.0, 0.0);
+    const graphics::Camera camera = graphics::cameraFromAxes(
+        {-1300.0, ground + 500.0, 0.0}, {0.0, -1.0, 0.0}, {0.0, 0.0, -1.0}, 1.2);
+    inset_ = graphics::cameraFromAxes({1300.0, ground + 150.0, -250.0}, {0.0, -1.0, 0.0},
+                                      {0.0, 0.0, -1.0}, 1.2);
+    const QImage image = renderScene("2026-06-21T12:00:00Z", camera, {});
+    save(image, "ortho_inset.png");
+    const Luma inset = average(image, 0.05, 0.05, 0.45, 0.45);
+    const Luma main = average(image, 0.55, 0.55, 0.95, 0.95);
+    EXPECT_GT(inset.b, inset.g + 20) << "imagery (blue) in the inset";
+    EXPECT_GT(main.r, main.g + 20) << "imagery (red) in the main view";
+    EXPECT_LE(renderer_->lastStats().orthoBytes, settings.orthoBudgetBytes);
 }
 
 TEST_F(SceneRenderTest, RaindropsOnTheLens) {

@@ -59,12 +59,16 @@ public:
     /// @brief Starts frame @p frame with the tiles of @p streamer (null ⇒ no imagery). A
     /// different streamer (new terrain or imagery) drops the tiles of the previous one.
     void beginFrame(const terrain::OrthoStreamer* streamer, std::uint64_t frame);
-    /// @brief Plans the frame for the visible chunks @p chunks: if their tiles do not all fit
-    /// in the budget, coarser tiles (one level up, or more) are used for every chunk.
+    /// @brief Plans a view for its visible chunks @p chunks, nearest first: if their tiles and
+    /// the stand-ins do not fit in the view's share of the layers, coarser tiles (one level
+    /// up, or more) are used for every chunk. The first view of a frame (the main view) may
+    /// take 3/4 of the layers; each later view (an inset) half of those left. Then uploads,
+    /// within the limit per frame, the coarsest stand-ins first and the detail after them, so
+    /// that every chunk with imagery shows at least a blurred image.
     void prepare(std::span<const terrain::ChunkId> chunks);
     /// @brief Levels the tiles are raised by this frame (0 = full detail).
     [[nodiscard]] int levelBias() const noexcept { return bias_; }
-    /// @brief Fills @p slots for chunk @p id, uploading tiles as allowed.
+    /// @brief Fills @p slots for chunk @p id with the finest resident tiles (no upload).
     /// @return False if no tile of the chunk has imagery (the shader skips the lookup).
     bool slotsFor(const terrain::ChunkId& id, OrthoSlots& slots);
     /// @brief The texture array (0 before the first upload).
@@ -91,6 +95,7 @@ private:
     const terrain::OrthoStreamer* streamer_ = nullptr;
     std::uint64_t streamerId_ = 0;
     std::uint64_t frame_ = 0;
+    bool firstView_ = true;  // The first view of frame_ (the main view; insets follow).
     std::size_t uploads_ = 0;
     int bias_ = 0;
     gl::Texture texture_;

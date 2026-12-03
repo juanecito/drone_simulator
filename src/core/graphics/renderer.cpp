@@ -1339,6 +1339,27 @@ void Renderer::renderView(const FrameTarget& target, const ViewRect& view, const
             visible.push_back(mesh.get());
             visibleIds.push_back(mesh->id);
         }
+        // Nearest first: the orthophoto uploads of the frame go to the nearest tiles, and
+        // near terrain hides far terrain before it is shaded.
+        std::vector<std::pair<double, std::size_t>> order;
+        order.reserve(visible.size());
+        for (std::size_t i = 0; i < visible.size(); ++i) {
+            const double half = 0.5 * visible[i]->spacingM * side;
+            order.emplace_back(std::hypot(visible[i]->originX + half - cam.x,
+                                          visible[i]->originZ + half - cam.z),
+                               i);
+        }
+        std::ranges::sort(order);
+        {
+            std::vector<const terrain::ChunkMesh*> sorted;
+            sorted.reserve(visible.size());
+            visibleIds.clear();
+            for (const auto& [distance, i] : order) {
+                sorted.push_back(visible[i]);
+                visibleIds.push_back(visible[i]->id);
+            }
+            visible.swap(sorted);
+        }
         if (ter.ortho != nullptr) {
             r.ortho.prepare(visibleIds);
         }
