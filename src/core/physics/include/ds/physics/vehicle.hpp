@@ -160,6 +160,47 @@ struct GroundTelemetry {
     double waterDepthM = 0.0;                          ///< Water depth at the vehicle.
 };
 
+/// @brief Gait state of a humanoid (walking ground drone).
+enum class GaitState {
+    Standing,  ///< Both feet down, balancing.
+    Shifting,  ///< Both feet down, moving the weight over the first stance foot.
+    Walking,   ///< Stepping (also to recover from a push).
+    Fallen,    ///< Down: the legs no longer carry it (fall, crash, empty battery, water).
+};
+
+/// @brief "Standing", "Shifting", "Walking" or "Fallen".
+[[nodiscard]] std::string_view gaitStateName(GaitState state) noexcept;
+
+/// @brief One foot of a humanoid.
+struct FootTelemetry {
+    Vec3 position{0.0};     ///< Sole centre, world frame.
+    double yawRad = 0.0;    ///< Heading of the foot, clockwise from north.
+    bool contact = false;   ///< Bearing weight.
+    double loadN = 0.0;     ///< Normal load.
+    bool slipping = false;  ///< Sliding: more sideways force than the sole's grip.
+};
+
+/// @brief Humanoid part of the telemetry (walking ground drones only).
+struct HumanoidTelemetry {
+    bool present = false;                  ///< True for a humanoid.
+    GaitState gait = GaitState::Standing;  ///< Gait state.
+    int stance = -1;                       ///< Stance foot: 0 left, 1 right, −1 both.
+    std::array<FootTelemetry, 2> feet{};   ///< Left and right foot.
+    double swingPhase = 0.0;               ///< Progress of the current step, 0 … 1.
+    int steps = 0;                         ///< Steps since the reset.
+    double stepLengthM = 0.0;              ///< Length of the last step, along the heading.
+    double cadenceSpm = 0.0;               ///< Steps per minute (0 standing).
+    Vec3 centreOfPressure{0.0};            ///< Where the ground reaction acts, world frame.
+    Vec3 capturePoint{0.0};                ///< Divergent component of motion (x + v/ω), world.
+    /// Distance of the capture point inside the support polygon (negative: outside, it must
+    /// step).
+    double balanceMarginM = 0.0;
+    double tiltDeg = 0.0;             ///< Body tilt from upright.
+    double powerW = 0.0;              ///< Battery power.
+    double speedCommandMs = 0.0;      ///< Walking speed asked for.
+    double turnRateCommandDps = 0.0;  ///< Turn rate asked for (positive = right).
+};
+
 /// @brief Telemetry of one tick (shown in the HUD and the Simulation tab).
 struct VehicleTelemetry {
     VehicleType type = VehicleType::Aerial;  ///< Type.
@@ -184,6 +225,7 @@ struct VehicleTelemetry {
     double armedTimeS = 0.0;                 ///< Time since arming.
     double totalThrustN = 0.0;               ///< Sum of rotor thrust.
     GroundTelemetry ground;                  ///< Ground drones only.
+    HumanoidTelemetry humanoid;              ///< Humanoids (walking ground drones) only.
 };
 
 /// @brief A simulated vehicle. Methods are called by the simulation loop in the order of

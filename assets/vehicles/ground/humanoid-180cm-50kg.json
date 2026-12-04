@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "vehicleType": "ground",
+  "locomotion": "biped",
+  "key": "humanoid-180cm-50kg",
+  "name": "Humanoid robot 180 cm, 50 kg (generic)",
+  "description": "Generic electric humanoid robot: 1.80 m tall, 50 kg, two legs with force-controlled hip, knee and ankle actuators, capture-point balance controller, head camera, GPS and IMU. High-capacity 14S 45 Ah Li-ion pack (2.3 kWh) in the torso: about 6 hours of walking.",
+  "body": {
+    "massKg": 50.0,
+    "heightM": 1.8,
+    "comHeightM": 0.95,
+    "shoulderWidthM": 0.44,
+    "hipWidthM": 0.22,
+    "depthM": 0.24,
+    "inertiaXxKgM2": 8.0,
+    "inertiaYyKgM2": 8.5,
+    "inertiaZzKgM2": 1.4,
+    "dragAreaForwardM2": 0.4,
+    "dragAreaSideM2": 0.25,
+    "dragAreaVerticalM2": 0.12,
+    "crashSpeedMs": 7.0
+  },
+  "legs": {
+    "legLengthM": 0.9,
+    "hipBelowComM": 0.09,
+    "footLengthM": 0.24,
+    "footWidthM": 0.1,
+    "stiffnessNPerM": 18000.0,
+    "dampingNsPerM": 1700.0,
+    "maxForceN": 1600.0,
+    "soleGrip": 1.0
+  },
+  "gait": {
+    "stepTimeS": 0.5,
+    "maxStepLengthM": 0.7,
+    "stepWidthM": 0.22,
+    "maxStepUpM": 0.22,
+    "footClearanceM": 0.08,
+    "maxSpeedMs": 1.4,
+    "maxReverseSpeedMs": 0.5,
+    "maxTurnRateDps": 60.0,
+    "accelerationMs2": 0.8,
+    "speedExpo": 0.2,
+    "failsafeDelayS": 0.5
+  },
+  "balance": {
+    "postureFrequencyHz": 1.0,
+    "postureDamping": 0.9,
+    "dcmGain": 1.5
+  },
+  "power": {
+    "computeW": 100.0,
+    "standingW": 60.0,
+    "costOfTransport": 0.25,
+    "actuatorEfficiency": 0.65
+  },
+  "battery": {
+    "chemistry": "liion",
+    "cellsInSeries": 14,
+    "capacityAh": 45.0,
+    "cellResistanceOhm": 0.004,
+    "maxDischargeC": 5.0,
+    "massKg": 10.0,
+    "heatCapacityJPerK": 9000.0,
+    "coolingWPerK": 4.0,
+    "lowCellVoltage": 3.4,
+    "criticalCellVoltage": 3.2,
+    "cutoffCellVoltage": 2.9
+  },
+  "sensors": {
+    "gyroNoiseDps": 0.05,
+    "gyroBiasDps": 0.2,
+    "gyroBiasWalkDps": 0.002,
+    "accelNoiseMs2": 0.03,
+    "accelBiasMs2": 0.03,
+    "vibrationMs2": 1.5,
+    "baroNoiseM": 0.3,
+    "baroRateHz": 50.0,
+    "gpsRateHz": 10.0,
+    "gpsHorizontalNoiseM": 1.2,
+    "gpsVerticalNoiseM": 2.5,
+    "gpsVelocityNoiseMs": 0.08,
+    "gpsAcquisitionS": 25.0,
+    "magNoiseDeg": 1.0
+  },
+  "limits": {
+    "wadingDepthM": 0.5,
+    "stuckDetectS": 5.0,
+    "maxSlopeDeg": 25.0,
+    "fallTiltDeg": 40.0
+  },
+  "camera": {
+    "uptiltDeg": -10.0,
+    "fovDeg": 90.0
+  }
+}

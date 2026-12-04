@@ -166,6 +166,14 @@ const physics::GroundVehicle* World::groundVehicle() const noexcept {
     return dynamic_cast<const physics::GroundVehicle*>(vehicle_.get());
 }
 
+physics::HumanoidVehicle* World::humanoidVehicle() noexcept {
+    return dynamic_cast<physics::HumanoidVehicle*>(vehicle_.get());
+}
+
+const physics::HumanoidVehicle* World::humanoidVehicle() const noexcept {
+    return dynamic_cast<const physics::HumanoidVehicle*>(vehicle_.get());
+}
+
 void World::setGeoOrigin(const geo::Geodetic& origin) noexcept {
     recordCommand({{"kind", "geoOrigin"},
                    {"value", {origin.latitudeDeg, origin.longitudeDeg, origin.heightM}}});

@@ -16,6 +16,8 @@ ds_add_core_module(physics
         frames.cpp
         ground_profile.cpp
         ground_vehicle.cpp
+        humanoid_profile.cpp
+        humanoid_vehicle.cpp
         module.cpp
         powertrain.cpp
         rigid_body.cpp

@@ -16,6 +16,7 @@ add_executable(ds_unit_tests
     flight_test.cpp
     geo_test.cpp
     ground_test.cpp
+    humanoid_test.cpp
     input_test.cpp
     items_test.cpp
     json_schema_test.cpp

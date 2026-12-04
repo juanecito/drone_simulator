@@ -13,6 +13,7 @@
 #include "ds/common/json.hpp"
 #include "ds/physics/aerial_profile.hpp"
 #include "ds/physics/ground_profile.hpp"
+#include "ds/physics/humanoid_profile.hpp"
 #include "ds/physics/vehicle.hpp"
 
 /// @file
@@ -21,8 +22,13 @@
 
 namespace ds::physics {
 
-/// @brief Aerial or ground profile.
-using VehicleProfile = std::variant<AerialProfile, GroundProfile>;
+/// @brief Aerial, ground (rover) or humanoid profile. Humanoids are ground drones that walk.
+using VehicleProfile = std::variant<AerialProfile, GroundProfile, HumanoidProfile>;
+
+/// @brief True for a humanoid profile.
+[[nodiscard]] inline bool isHumanoid(const VehicleProfile& profile) noexcept {
+    return std::holds_alternative<HumanoidProfile>(profile);
+}
 
 /// @brief Type of the vehicle @p profile describes.
 [[nodiscard]] VehicleType profileType(const VehicleProfile& profile) noexcept;
