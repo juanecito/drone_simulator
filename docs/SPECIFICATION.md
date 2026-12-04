@@ -2305,7 +2305,7 @@ so Markdown pages appear in the generated site.
     the type. The type is locked during a mission.
   - *Simulation adapter:* the flown profile is a `VehicleProfile`; built-in ground profiles
     load from `assets/vehicles/ground/` and are synchronised into `vehicle_profiles` with
-    `vehicle_type = 'ground'`; user profiles of both types are saved there. Settings remember
+    `vehicle_type = "ground"`; user profiles of both types are saved there. Settings remember
     the vehicle type (`sim.vehicleType`), one profile per type (`sim.vehicleProfile`,
     `sim.groundProfile`) and one joystick mapping per type (`input.activeProfile`,
     `input.activeGroundProfile`). Sessions are recorded with their vehicle type. Missions
@@ -2318,12 +2318,13 @@ so Markdown pages appear in the generated site.
     drive/steering bars and ground telemetry (speed and odometry, pitch, roll, slope and
     surface, wheel slip, motor commands).
 - **Step 3 — Ground HUD and headlights (done):**
-  - *Ground HUD (FR-GFX-20):* for ground drones the altitude column 
-    is replaced by `PITCH`, `ROLL` and `SLOPE` (degrees and surface material), followed by a load-transfer bar
-    ((N_right − N_left) / ΣN; amber zone from 0.6, red from 0.85, where the inner wheels are
-    about to lift) and a top view of the wheels coloured by their combined slip (green, amber
-    from 0.2 past the tyre's peak grip, red from 0.5 when spinning or locked, grey off the
-    ground). The right column shows the forward speed (`R` prefix when reversing), the
+  - *Ground HUD (FR-GFX-20):* for ground drones the altitude column is replaced
+    by `PITCH`, `ROLL` and `SLOPE` (degrees and surface material), followed by a
+    load-transfer bar ((N_right − N_left) / ΣN; amber zone from 0.6, red from 0.85,
+    where the inner wheels are about to lift) and a top view of the wheels
+    coloured by their combined slip (green, amber from 0.2 past the tyre's
+    peak grip, red from 0.5 when spinning or locked, grey off the ground).
+    The right column shows the forward speed (`R` prefix when reversing), the
     largest slip (`SLIP 8%`), the wheel odometer (`ODO 123 m`), home and pilot distances and
     the wind. Heading, battery and the drive mode stay where they are for aerial drones; in
     Speed control the mode shows the cruise set speed. Warnings: `ROLLOVER RISK` (amber/red

@@ -538,7 +538,7 @@ buildings, or the line-of-sight rule fails the mission.
 
 *Generated from `assets/missions/mission.schema.json` — do not edit by hand.*
 
-#### Mission (top level)
+### Mission (top level)
 
 One mission of the Drone Simulator (SPECIFICATION §4.9.1, docs/MISSIONS.md). Unknown properties are errors, except extension fields whose name starts with "x-".
 
