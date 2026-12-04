@@ -27,6 +27,7 @@ STRIP_FROM_INC_PATH    = @CMAKE_SOURCE_DIR@/src/core/common/include \
                          @CMAKE_BINARY_DIR@/src/core/common/include
 JAVADOC_AUTOBRIEF      = NO
 MARKDOWN_SUPPORT       = YES
+MARKDOWN_ID_STYLE      = GITHUB
 BUILTIN_STL_SUPPORT    = YES
 EXTRACT_ALL            = NO
 EXTRACT_PRIVATE        = NO
