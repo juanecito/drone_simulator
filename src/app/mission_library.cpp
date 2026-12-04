@@ -79,18 +79,20 @@ common::Result<MissionLibrary> loadMissionLibrary(const MissionFolders& folders,
         }
         (e.origin == missions::MissionOrigin::BuiltIn ? builtIn : user).push_back(toIndexRecord(e));
     }
-    log::info("Missions: {} available, {} invalid", valid, library.entries.size() - static_cast<std::size_t>(valid));
+    log::info("Missions: {} available, {} invalid", valid,
+              library.entries.size() - static_cast<std::size_t>(valid));
 
     if (storage != nullptr) {
-        auto synced = storage
-                          ->submit([builtIn, user](storage::DbConnection& c) -> storage::StorageResult<void> {
-                              storage::MissionStore store(c);
-                              if (auto ok = store.sync("builtin", builtIn); !ok) {
-                                  return ok;
-                              }
-                              return store.sync("user", user);
-                          })
-                          .get();
+        auto synced =
+            storage
+                ->submit([builtIn, user](storage::DbConnection& c) -> storage::StorageResult<void> {
+                    storage::MissionStore store(c);
+                    if (auto ok = store.sync("builtin", builtIn); !ok) {
+                        return ok;
+                    }
+                    return store.sync("user", user);
+                })
+                .get();
         if (!synced) {
             log::warn("Cannot update the mission index: {}", synced.error().message);
         }

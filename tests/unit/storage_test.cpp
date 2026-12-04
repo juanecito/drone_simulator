@@ -726,7 +726,6 @@ TEST(StorageAdapters, LedgerAndCacheIndexThroughServices) {
     EXPECT_FALSE(*index.find("ot", "k"));
 }
 
-
 // --- Missions (FR-MIS-01a, FR-MIS-12, FR-DB-09) -------------------------------------------------
 
 MissionIndexRecord missionRow(const char* key, const char* origin = "builtin") {

@@ -164,9 +164,9 @@ StorageResult<void> MissionStore::sync(std::string_view origin,
     }
     for (const MissionIndexRecord& r : records) {
         if (r.origin != origin) {
-            return storageError(StorageErrorCode::InvalidValue,
-                                std::format("mission \"{}\" is not a {} mission", r.missionKey,
-                                            origin));
+            return storageError(
+                StorageErrorCode::InvalidValue,
+                std::format("mission \"{}\" is not a {} mission", r.missionKey, origin));
         }
         if (auto id = upsert(r); !id) {
             return std::unexpected(id.error());
@@ -184,7 +184,8 @@ StorageResult<void> MissionStore::sync(std::string_view origin,
     std::vector<QString> gone;
     while (all->next()) {
         const std::string key = all->value(0).toString().toStdString();
-        if (std::ranges::none_of(records, [&](const MissionIndexRecord& r) { return r.missionKey == key; })) {
+        if (std::ranges::none_of(
+                records, [&](const MissionIndexRecord& r) { return r.missionKey == key; })) {
             gone.push_back(all->value(0).toString());
         }
     }

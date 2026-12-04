@@ -41,19 +41,19 @@ enum class MissionStatus {
 
 /// @brief One mission of the list, with the user's progress.
 struct MissionRow {
-    std::string key;                  ///< Mission id.
-    std::string title;                ///< Title (the key if the file is invalid).
-    std::string chapter;              ///< Campaign chapter ("" ⇒ free mission).
-    int order = 0;                    ///< Position in the chapter.
-    bool ground = false;              ///< Ground vehicle (else aerial).
-    bool builtIn = false;             ///< Built-in pack (else the user's folder).
-    int difficulty = 0;               ///< 1–5 (0 if the file is invalid).
+    std::string key;                                ///< Mission id.
+    std::string title;                              ///< Title (the key if the file is invalid).
+    std::string chapter;                            ///< Campaign chapter ("" ⇒ free mission).
+    int order = 0;                                  ///< Position in the chapter.
+    bool ground = false;                            ///< Ground vehicle (else aerial).
+    bool builtIn = false;                           ///< Built-in pack (else the user's folder).
+    int difficulty = 0;                             ///< 1–5 (0 if the file is invalid).
     MissionStatus status = MissionStatus::Invalid;  ///< See MissionStatus.
-    std::string statusDetail;         ///< Why it is locked / unavailable / invalid.
-    int attempts = 0;                 ///< Attempts recorded.
-    int bestStars = 0;                ///< Best stars (0 if none).
-    std::optional<double> bestTimeS;  ///< Fastest success.
-    std::size_t entry = 0;            ///< Index in MissionLibrary::entries.
+    std::string statusDetail;                       ///< Why it is locked / unavailable / invalid.
+    int attempts = 0;                               ///< Attempts recorded.
+    int bestStars = 0;                              ///< Best stars (0 if none).
+    std::optional<double> bestTimeS;                ///< Fastest success.
+    std::size_t entry = 0;                          ///< Index in MissionLibrary::entries.
 };
 
 /// @brief Owns the mission library and the list shown in the Missions tab.

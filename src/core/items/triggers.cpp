@@ -69,7 +69,8 @@ std::vector<TriggerEvent> TriggerDetector::update(const ItemRegistry& registry,
         TriggerEvent event;
     };
     std::vector<Hit> gates;
-    for (const ItemId id : registry.queryBox(glm::min(last_, position), glm::max(last_, position))) {
+    for (const ItemId id :
+         registry.queryBox(glm::min(last_, position), glm::max(last_, position))) {
         const Item& item = *registry.get(id);
         if (item.type != ItemType::Gate) {
             continue;

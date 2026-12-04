@@ -105,12 +105,12 @@ struct OrthoConfig {
 /// @brief Terrain of the scene: its source and placement.
 struct TerrainConfig {
     TerrainKind kind = TerrainKind::Procedural;  ///< Source type.
-    std::string presetKey;                  ///< Preset it came from (may be empty).
-    terrain::ProceduralParams params;       ///< Procedural source parameters.
-    FileTerrainConfig file;                 ///< Elevation files (kind File).
-    OnlineTerrainConfig online;             ///< Online provider (kind Online).
-    OrthoConfig ortho;                      ///< Imagery (kinds File and Online).
-    std::optional<terrain::Extent> extent;  ///< Dimensions; empty = unlimited (FR-TER-04a).
+    std::string presetKey;                       ///< Preset it came from (may be empty).
+    terrain::ProceduralParams params;            ///< Procedural source parameters.
+    FileTerrainConfig file;                      ///< Elevation files (kind File).
+    OnlineTerrainConfig online;                  ///< Online provider (kind Online).
+    OrthoConfig ortho;                           ///< Imagery (kinds File and Online).
+    std::optional<terrain::Extent> extent;       ///< Dimensions; empty = unlimited (FR-TER-04a).
     /// Interpolation and filters of file and online elevation (FR-TER-C03).
     terrain::HeightProcessing processing;
     /// Vertex spacing of the finest mesh level, which physics also uses (FR-TER-C04): one

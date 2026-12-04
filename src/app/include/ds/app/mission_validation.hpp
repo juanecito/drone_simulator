@@ -20,7 +20,7 @@ namespace ds::app {
 /// profiles, data providers, procedural terrain presets) for mission validation. The schema
 /// is kept alive by the returned object.
 struct MissionValidation {
-    common::JsonSchema schema;          ///< The mission schema.
+    common::JsonSchema schema;            ///< The mission schema.
     missions::ValidationContext context;  ///< Points at `schema`; do not copy the object.
 
     MissionValidation(const MissionValidation&) = delete;

@@ -83,20 +83,20 @@ struct PidGains {
 
 /// @brief Flight controller parameters (FR-PHY-12/13/14).
 struct ControllerParams {
-    std::array<RateCurve, 3> rates{};  ///< Roll, pitch, yaw.
-    std::array<PidGains, 3> pid{};     ///< Roll, pitch, yaw.
-    double dTermCutoffHz = 100.0;      ///< D-term low-pass filter.
-    double maxAngleDeg = 55.0;         ///< Angle mode tilt limit.
-    double levelGain = 6.0;            ///< Angle mode: rate per angle error, 1/s.
-    double maxClimbMs = 3.0;           ///< Altitude hold: climb rate at full stick.
-    double maxDescentMs = 2.0;         ///< Altitude hold: descent rate at zero stick.
-    double altitudeGain = 1.2;         ///< Altitude hold: climb rate per metre of error, 1/s.
-    double climbP = 0.10;              ///< Altitude hold: throttle per m/s of climb error.
-    double climbI = 0.08;              ///< Altitude hold: throttle per m of climb error.
-    double idleThrottle = 0.05;        ///< Motor command when armed at zero throttle.
-    bool airmode = true;               ///< Keep full attitude authority at zero throttle.
-    double failsafeDescentMs = 1.5;    ///< Landing speed (RC-loss failsafe and RTH).
-    double failsafeDelayS = 1.0;       ///< RC loss → failsafe (RTH with GPS, else landing).
+    std::array<RateCurve, 3> rates{};   ///< Roll, pitch, yaw.
+    std::array<PidGains, 3> pid{};      ///< Roll, pitch, yaw.
+    double dTermCutoffHz = 100.0;       ///< D-term low-pass filter.
+    double maxAngleDeg = 55.0;          ///< Angle mode tilt limit.
+    double levelGain = 6.0;             ///< Angle mode: rate per angle error, 1/s.
+    double maxClimbMs = 3.0;            ///< Altitude hold: climb rate at full stick.
+    double maxDescentMs = 2.0;          ///< Altitude hold: descent rate at zero stick.
+    double altitudeGain = 1.2;          ///< Altitude hold: climb rate per metre of error, 1/s.
+    double climbP = 0.10;               ///< Altitude hold: throttle per m/s of climb error.
+    double climbI = 0.08;               ///< Altitude hold: throttle per m of climb error.
+    double idleThrottle = 0.05;         ///< Motor command when armed at zero throttle.
+    bool airmode = true;                ///< Keep full attitude authority at zero throttle.
+    double failsafeDescentMs = 1.5;     ///< Landing speed (RC-loss failsafe and RTH).
+    double failsafeDelayS = 1.0;        ///< RC loss → failsafe (RTH with GPS, else landing).
     double maxHorizontalSpeedMs = 8.0;  ///< Position hold: horizontal speed at full stick.
     double positionGain = 1.0;          ///< Position hold: speed per metre of error, 1/s.
     double velocityP = 2.0;             ///< Position hold: acceleration per m/s of error, 1/s.
@@ -123,17 +123,17 @@ struct ReferenceFigures {
 
 /// @brief Complete aerial drone profile (X-quadcopter).
 struct AerialProfile {
-    std::string key;                            ///< Stable key, e.g. "camera-250g".
-    std::string name;                           ///< Display name.
-    std::string description;                    ///< Short description.
-    FrameParams frame;                          ///< Frame.
-    MotorParams motor;                          ///< Each of the four motors.
-    PropellerParams propeller;                  ///< Each of the four propellers.
-    BatteryParams battery;                      ///< Battery pack.
-    ElectricalParams electrical;                ///< Other electrical loads.
-    SensorParams sensors;                       ///< Sensors.
-    ControllerParams controller;                ///< Flight controller.
-    CameraParams camera;                        ///< FPV camera.
+    std::string key;              ///< Stable key, e.g. "camera-250g".
+    std::string name;             ///< Display name.
+    std::string description;      ///< Short description.
+    FrameParams frame;            ///< Frame.
+    MotorParams motor;            ///< Each of the four motors.
+    PropellerParams propeller;    ///< Each of the four propellers.
+    BatteryParams battery;        ///< Battery pack.
+    ElectricalParams electrical;  ///< Other electrical loads.
+    SensorParams sensors;         ///< Sensors.
+    ControllerParams controller;  ///< Flight controller.
+    CameraParams camera;          ///< FPV camera.
     /// Model file drawn instead of the procedural body (FR-GFX-12): `.gltf`, `.glb` or `.obj`,
     /// a name in the model folders or an absolute path; fitted to the body. Empty = procedural.
     std::string modelFile;

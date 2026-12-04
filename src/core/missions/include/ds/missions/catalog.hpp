@@ -37,7 +37,8 @@ struct CatalogEntry {
 /// @brief Mission files (isMissionFile()) directly in @p folder and in its sub-folders (one
 /// mission folder each, with its `dem/` and `ortho/` files), sorted by path. Symbolic links
 /// are skipped.
-[[nodiscard]] std::vector<std::filesystem::path> findMissionFiles(const std::filesystem::path& folder);
+[[nodiscard]] std::vector<std::filesystem::path> findMissionFiles(
+    const std::filesystem::path& folder);
 
 /// @brief Loads every mission of the built-in folder and the user folder. Invalid files are
 /// kept as invalid entries; a user mission whose id is already taken (by a built-in mission or
@@ -66,9 +67,9 @@ struct CatalogEntry {
 
 /// @brief A mission's place in the campaign.
 struct CampaignMission {
-    std::string key;             ///< Mission id.
-    std::string chapter;         ///< Chapter ("" ⇒ free missions, always unlocked).
-    int order = 0;               ///< Position in the chapter.
+    std::string key;                   ///< Mission id.
+    std::string chapter;               ///< Chapter ("" ⇒ free missions, always unlocked).
+    int order = 0;                     ///< Position in the chapter.
     std::optional<UnlockSpec> unlock;  ///< Explicit rule.
 };
 

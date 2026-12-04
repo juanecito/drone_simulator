@@ -29,9 +29,9 @@ std::map<std::string, storage::MissionProgress> readProgress(storage::StorageSer
     if (storage == nullptr) {
         return out;
     }
-    auto list = storage->submit([](storage::DbConnection& c) {
-                           return storage::MissionStore(c).list();
-                       }).get();
+    auto list =
+        storage->submit([](storage::DbConnection& c) { return storage::MissionStore(c).list(); })
+            .get();
     if (!list) {
         log::warn("Cannot read the mission progress: {}", list.error().message);
         return out;
@@ -215,9 +215,11 @@ common::Result<std::int64_t> MissionsController::recordAttempt(
     r.durationS = result.durationS;
     r.resultsJson = result.toJson().dump();
     r.terrainDataHash = terrainDataHash;
-    auto id = storage_->submit([r](storage::DbConnection& c) {
-                         return storage::MissionStore(c).recordAttempt(r);
-                     }).get();
+    auto id = storage_
+                  ->submit([r](storage::DbConnection& c) {
+                      return storage::MissionStore(c).recordAttempt(r);
+                  })
+                  .get();
     if (!id) {
         log::warn("Cannot save the attempt of {}: {}", key, id.error().message);
         return common::makeError(id.error().message);
@@ -232,9 +234,11 @@ std::optional<storage::MissionAttemptRecord> MissionsController::bestAttempt(
     if (storage_ == nullptr) {
         return std::nullopt;
     }
-    auto attempts = storage_->submit([key](storage::DbConnection& c) {
-                               return storage::MissionStore(c).attempts(key, 1000);
-                           }).get();
+    auto attempts = storage_
+                        ->submit([key](storage::DbConnection& c) {
+                            return storage::MissionStore(c).attempts(key, 1000);
+                        })
+                        .get();
     if (!attempts) {
         log::warn("Cannot read the attempts of {}: {}", key, attempts.error().message);
         return std::nullopt;

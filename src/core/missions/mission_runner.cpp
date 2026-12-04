@@ -167,7 +167,8 @@ void scoreResult(const MissionDefinition& mission, MissionResult& r) {
             }
         }
     }
-    const double fraction = required == 0 ? 0.0 : static_cast<double>(done) / static_cast<double>(required);
+    const double fraction =
+        required == 0 ? 0.0 : static_cast<double>(done) / static_cast<double>(required);
     s.completion = 500.0 * fraction + (success ? 500.0 : 0.0);
     if (success) {
         double reference = 600.0;
@@ -192,7 +193,8 @@ void scoreResult(const MissionDefinition& mission, MissionResult& r) {
             std::format("{} rule warning(s): −{}", r.ruleWarnings, 10 * r.ruleWarnings));
     }
     if (r.wrongGates > 0) {
-        r.penalties.push_back(std::format("{} wrong gate(s): −{}", r.wrongGates, 25 * r.wrongGates));
+        r.penalties.push_back(
+            std::format("{} wrong gate(s): −{}", r.wrongGates, 25 * r.wrongGates));
     }
     s.penalties = -(25.0 * r.collisions + 10.0 * r.ruleWarnings + 25.0 * r.wrongGates);
     s.total = std::max(0.0, s.completion + s.time + s.precision + s.battery + s.smoothness +
@@ -260,7 +262,8 @@ struct MissionRunner::Impl {
         for (std::size_t i = 0; i < failureOrder.size(); ++i) {
             failureOrder[i] = i;
         }
-        std::ranges::stable_sort(failureOrder, {}, [&](std::size_t i) { return mission.failures[i].atS; });
+        std::ranges::stable_sort(failureOrder, {},
+                                 [&](std::size_t i) { return mission.failures[i].atS; });
         resetTrackers();
     }
 
@@ -308,9 +311,10 @@ struct MissionRunner::Impl {
                 case ObjectiveType::ReturnHome: t.status.maxErrorM = o.radiusM.value_or(2.0); break;
                 case ObjectiveType::Deliver: {
                     const items::Item* d = registry.get(t.drop);
-                    t.status.maxErrorM = d != nullptr && d->shape.radiusM > 0.0
-                                             ? d->shape.radiusM
-                                             : std::max(1.0, d != nullptr ? d->shape.halfExtentsM.x : 1.0);
+                    t.status.maxErrorM =
+                        d != nullptr && d->shape.radiusM > 0.0
+                            ? d->shape.radiusM
+                            : std::max(1.0, d != nullptr ? d->shape.halfExtentsM.x : 1.0);
                     break;
                 }
                 default: break;
@@ -553,8 +557,8 @@ struct MissionRunner::Impl {
         if (auto reason = zoneFailure(s)) {
             return finish(MissionState::Failed, std::move(*reason), s);
         }
-        const FlightRuleSample rs{nowS, s.position, s.aglM, s.armed, s.lightsOn, s.sunElevationDeg,
-                                  s.visibilityM};
+        const FlightRuleSample rs{nowS,       s.position,        s.aglM,       s.armed,
+                                  s.lightsOn, s.sunElevationDeg, s.visibilityM};
         if (const auto broken = rules.update(rs)) {
             return finish(MissionState::Failed, std::format("rule broken: {}", broken->message), s);
         }
@@ -579,10 +583,10 @@ struct MissionRunner::Impl {
 
         for (const Tracker& tr : trackers) {
             if (!tr.spec->optional && tr.status.state == ObjectiveState::Failed) {
-                return finish(MissionState::Failed,
-                              std::format("objective \"{}\" failed: {}", tr.status.title,
-                                          tr.status.detail),
-                              s);
+                return finish(
+                    MissionState::Failed,
+                    std::format("objective \"{}\" failed: {}", tr.status.title, tr.status.detail),
+                    s);
             }
         }
         const bool allDone = std::ranges::all_of(trackers, [](const Tracker& tr) {
@@ -643,7 +647,8 @@ struct MissionRunner::Impl {
                 return std::format("entered the no-fly zone \"{}\"", item->name);
             }
         }
-        if (mission.terrain.extent && !mission.terrain.extent->contains(s.position.x, s.position.z)) {
+        if (mission.terrain.extent &&
+            !mission.terrain.extent->contains(s.position.x, s.position.z)) {
             return "left the mission area";
         }
         return std::nullopt;
@@ -711,8 +716,8 @@ struct MissionRunner::Impl {
             }
             case ObjectiveType::ReachWaypoint: {
                 const double radius = waypointRadius(t);
-                const double distance = aerial() ? glm::length(s.position - t.point)
-                                                 : horizontal(s.position, t.point);
+                const double distance =
+                    aerial() ? glm::length(s.position - t.point) : horizontal(s.position, t.point);
                 const bool inBand = (!o.minAltitudeAglM || s.aglM >= *o.minAltitudeAglM) &&
                                     (!o.maxAltitudeAglM || s.aglM <= *o.maxAltitudeAglM);
                 const bool slow = !o.maxSpeedMs || speed <= *o.maxSpeedMs;
@@ -730,10 +735,9 @@ struct MissionRunner::Impl {
             case ObjectiveType::Hover: {
                 const double error = horizontal(s.position, t.point);
                 const bool posOk = error <= o.toleranceM.value_or(1.0);
-                const bool altOk =
-                    o.altitudeAglM
-                        ? std::abs(s.aglM - *o.altitudeAglM) <= o.altitudeToleranceM.value_or(1.0)
-                        : s.aglM > 0.5;
+                const bool altOk = o.altitudeAglM ? std::abs(s.aglM - *o.altitudeAglM) <=
+                                                        o.altitudeToleranceM.value_or(1.0)
+                                                  : s.aglM > 0.5;
                 const bool ok = posOk && altOk && !s.onGround && s.armed;
                 if (!ok) {
                     t.errorSum = 0.0;
@@ -763,7 +767,8 @@ struct MissionRunner::Impl {
                 bool ok = distance <= o.maxDistanceM.value_or(30.0) && distance > 1e-6;
                 if (ok) {
                     const double cosAngle = glm::dot(d / distance, glm::normalize(s.cameraForward));
-                    ok = std::acos(std::clamp(cosAngle, -1.0, 1.0)) * 180.0 / std::numbers::pi <= maxAngle;
+                    ok = std::acos(std::clamp(cosAngle, -1.0, 1.0)) * 180.0 / std::numbers::pi <=
+                         maxAngle;
                 }
                 if (ok && terrainLos) {
                     ok = terrainLos(s.position, t.point);
@@ -849,17 +854,19 @@ struct MissionRunner::Impl {
         const double maxError = o.maxErrorM.value_or(0.5);
         bool headingOk = true;
         if (o.maxHeadingErrorDeg) {
-            headingOk = headingDifference(s.headingDeg, items::headingOf(pad->transform.rotation)) <=
-                        *o.maxHeadingErrorDeg;
+            headingOk =
+                headingDifference(s.headingDeg, items::headingOf(pad->transform.rotation)) <=
+                *o.maxHeadingErrorDeg;
         }
-        const bool ok = t.touchedDown && s.onGround && speed < kSettleSpeedMs && error <= maxError &&
-                        headingOk;
+        const bool ok =
+            t.touchedDown && s.onGround && speed < kSettleSpeedMs && error <= maxError && headingOk;
         hold(t, ok, dt, kSettleTimeS);
         if (t.touchedDown && s.onGround) {
-            t.status.detail = error > maxError ? std::format("{:.2f} m from the centre (max {:g} m)",
-                                                             error, maxError)
-                              : !headingOk     ? std::string("wrong heading")
-                                               : std::format("{:.2f} m from the centre", error);
+            t.status.detail =
+                error > maxError
+                    ? std::format("{:.2f} m from the centre (max {:g} m)", error, maxError)
+                : !headingOk ? std::string("wrong heading")
+                             : std::format("{:.2f} m from the centre", error);
         } else {
             t.status.detail = std::format("{:.0f} m to the pad", error);
         }
@@ -891,7 +898,8 @@ struct MissionRunner::Impl {
                 }
             }
         }
-        t.status.progress = total == 0 ? 0.0 : static_cast<double>(t.gatesPassed) / static_cast<double>(total);
+        t.status.progress =
+            total == 0 ? 0.0 : static_cast<double>(t.gatesPassed) / static_cast<double>(total);
         t.status.detail = std::format("gate {} of {}", std::min(t.gatesPassed + 1, total), total);
         if (t.gatesPassed >= total) {
             completeObjective(t);
@@ -933,7 +941,8 @@ struct MissionRunner::Impl {
         const bool ok = inside && low && speed <= o.maxDropSpeedMs.value_or(kPickupMaxSpeedMs);
         hold(t, ok, dt, 2.0 * kPickupTimeS);
         t.status.progress = 0.5 + 0.5 * std::min(t.holdS / kPickupTimeS, 0.99);
-        t.status.detail = ok ? std::string("unloading…") : std::format("carry it to {}", drop->name);
+        t.status.detail =
+            ok ? std::string("unloading…") : std::format("carry it to {}", drop->name);
         if (ok && t.holdS >= kPickupTimeS) {
             t.carrying = false;
             payloadKg = 0.0;
@@ -965,8 +974,8 @@ struct MissionRunner::Impl {
                 for (std::int64_t c = c0; c <= c1; ++c) {
                     const double cx = t.gridOrigin.x + (static_cast<double>(c) + 0.5) * t.cellM;
                     const double cz = t.gridOrigin.z + (static_cast<double>(r) + 0.5) * t.cellM;
-                    std::uint8_t& cell = t.cells[static_cast<std::size_t>(r) * t.cols +
-                                                 static_cast<std::size_t>(c)];
+                    std::uint8_t& cell =
+                        t.cells[static_cast<std::size_t>(r) * t.cols + static_cast<std::size_t>(c)];
                     if (cell == 1 && std::hypot(cx - s.position.x, cz - s.position.z) <= half) {
                         cell = 2;
                         ++t.covered;
@@ -1045,7 +1054,8 @@ std::vector<std::string> MissionRunner::preflightProblems(const VehicleSample& s
     return problems;
 }
 
-void MissionRunner::update(const VehicleSample& sample, std::span<const VehicleIncident> incidents) {
+void MissionRunner::update(const VehicleSample& sample,
+                           std::span<const VehicleIncident> incidents) {
     Impl& m = *impl_;
     if (m.state == MissionState::PreFlight) {
         const bool started = sample.armed || (!m.aerial() && glm::length(sample.velocity) > 0.2);

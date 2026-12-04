@@ -24,7 +24,7 @@ namespace ds::missions {
 
 /// @brief One problem found in a mission file.
 struct MissionIssue {
-    std::string path;     ///< Dotted JSON path, e.g. `objectives[1].target` ("(root)" for the file).
+    std::string path;  ///< Dotted JSON path, e.g. `objectives[1].target` ("(root)" for the file).
     std::string message;  ///< e.g. `unknown item "pad2"`.
 
     /// @brief `path: message`.
@@ -34,10 +34,10 @@ struct MissionIssue {
 /// @brief What the semantic checks may compare against. Empty sets are not checked.
 struct ValidationContext {
     const common::JsonSchema* schema = nullptr;  ///< `mission.schema.json` (required).
-    std::set<std::string> aerialProfiles;   ///< Built-in aerial profile keys.
-    std::set<std::string> groundProfiles;   ///< Built-in ground profile keys.
-    std::set<std::string> providers;        ///< Elevation / imagery provider keys.
-    std::set<std::string> terrainPresets;   ///< Procedural preset names ("rolling-hills").
+    std::set<std::string> aerialProfiles;        ///< Built-in aerial profile keys.
+    std::set<std::string> groundProfiles;        ///< Built-in ground profile keys.
+    std::set<std::string> providers;             ///< Elevation / imagery provider keys.
+    std::set<std::string> terrainPresets;        ///< Procedural preset names ("rolling-hills").
     /// Geodata library for `library:` paths; empty ⇒ terrain file locations are not checked.
     std::filesystem::path libraryDir;
 };

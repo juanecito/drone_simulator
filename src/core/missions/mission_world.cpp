@@ -42,10 +42,10 @@ common::Result<items::Vec3> worldPosition(const MissionPosition& position,
             "({:.0f} × {:.0f} m)",
             xz->x + 0.0, 0.0 - xz->y, placement.extent->widthM, placement.extent->lengthM));
     }
-    const double y = position.altitudeRef == items::AltitudeRef::Agl
-                         ? (placement.ground ? placement.ground(xz->x, xz->y) : 0.0) +
-                               position.altitudeM
-                         : position.altitudeM - placement.originAltitudeM;
+    const double y =
+        position.altitudeRef == items::AltitudeRef::Agl
+            ? (placement.ground ? placement.ground(xz->x, xz->y) : 0.0) + position.altitudeM
+            : position.altitudeM - placement.originAltitudeM;
     return items::Vec3(xz->x, y, xz->y);
 }
 

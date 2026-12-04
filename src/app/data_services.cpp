@@ -167,7 +167,7 @@ common::Result<std::unique_ptr<DataServices>> DataServices::create(
                                     : options.cacheLimitBytes;
     d->cache_ =
         std::make_unique<net::DiskCache>(options.dataDirectory / "cache", *d->cacheIndex_, limit);
-    d->demDir_ = d->cache_->root() / "dem";  // FR-TER-L05; DiskCache only touches its index.
+    d->demDir_ = d->cache_->root() / "dem";      // FR-TER-L05; DiskCache only touches its index.
     d->orthoDir_ = d->cache_->root() / "ortho";  // FR-TER-I06.
     net::HttpClientOptions http = options.http;
     d->proxy_ = saved.proxy;

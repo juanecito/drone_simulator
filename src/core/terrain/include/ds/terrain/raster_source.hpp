@@ -161,7 +161,7 @@ private:
     std::string description_;
     double originAltitude_ = 0.0;
     double fallbackAmsl_ = 0.0;
-    double fadeBandM_ = 0.0;  // 0 ⇒ no fading.
+    double fadeBandM_ = 0.0;    // 0 ⇒ no fading.
     std::uint64_t serial_ = 0;  // Key of this source's tiles in the cache.
     bool unbounded_ = false;
     mutable std::mutex readersMutex_;

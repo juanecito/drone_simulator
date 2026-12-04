@@ -62,13 +62,13 @@ struct ApiKeyPlacement {
 
 /// @brief A configured data provider.
 struct ProviderConfig {
-    std::string key;                      ///< Stable unique key (e.g. "opentopography").
-    std::string name;                     ///< Display name.
-    std::string kind = "elevation";       ///< `elevation` or `imagery`.
+    std::string key;                 ///< Stable unique key (e.g. "opentopography").
+    std::string name;                ///< Display name.
+    std::string kind = "elevation";  ///< `elevation` or `imagery`.
     /// `rest_bbox` for elevation (FR-TER-O01); a tile protocol for imagery (isTileProtocol()).
     std::string protocol = "rest_bbox";
-    std::string urlTemplate;              ///< Default template; never contains the key itself.
-    std::string format;                   ///< Value of `{format}` (e.g. "GTiff").
+    std::string urlTemplate;  ///< Default template; never contains the key itself.
+    std::string format;       ///< Value of `{format}` (e.g. "GTiff").
     /// Value of `{crs}`: EPSG:4326 (bounding boxes) or EPSG:3857 (imagery tiles).
     std::string crs = "EPSG:4326";
     int tileSizePx = 256;                 ///< Imagery tile size (256 or 512).
@@ -84,16 +84,16 @@ struct ProviderConfig {
     /// quota used up, network errors). False for services that forbid offline use, such as
     /// the OpenStreetMap tile servers: only entries the server's cache lifetime allows are used.
     bool serveStale = true;
-    std::optional<int> maxAgeDays;        ///< Cache lifetime; empty ⇒ unlimited.
-    std::optional<double> rateLimitRps;   ///< Max requests per second.
-    std::optional<int> dailyCallLimit;    ///< Rolling 24 h call budget (FR-TER-O17).
-    int maxConcurrent = 2;                ///< Simultaneous requests (FR-NET-01).
-    bool insecureHttp = false;            ///< Plain HTTP allowed (FR-NET-02).
+    std::optional<int> maxAgeDays;       ///< Cache lifetime; empty ⇒ unlimited.
+    std::optional<double> rateLimitRps;  ///< Max requests per second.
+    std::optional<int> dailyCallLimit;   ///< Rolling 24 h call budget (FR-TER-O17).
+    int maxConcurrent = 2;               ///< Simultaneous requests (FR-NET-01).
+    bool insecureHttp = false;           ///< Plain HTTP allowed (FR-NET-02).
     std::uint64_t maxResponseBytes = std::uint64_t{64} << 20U;  ///< FR-NET-02 (64 MB).
     /// Largest width and height of one bounding-box response in pixels (a WMS server's
     /// MaxWidth / MaxHeight); requests are split to stay within it. Empty ⇒ no limit.
     std::optional<int> maxSizePx;
-    std::vector<std::string> contentTypes;                      ///< Allowed response content types.
+    std::vector<std::string> contentTypes;        ///< Allowed response content types.
     std::vector<std::string> quotaErrorPatterns;  ///< Body texts marking a daily-quota error.
     double blockSizeKm = 20.0;       ///< Block size for streaming without extent (FR-TER-O16).
     std::string origin = "builtin";  ///< `builtin` or `user`.

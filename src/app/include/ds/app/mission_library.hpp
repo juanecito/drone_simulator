@@ -26,8 +26,9 @@ inline constexpr std::string_view kDefaultMissionsDirName = "default-missions";
 
 /// @brief Folders the mission library reads.
 struct MissionFolders {
-    std::filesystem::path assetDir;  ///< Holds `missions/` (schema, built-in pack) and `default-missions/`.
-    std::filesystem::path userDir;   ///< `~/.drone_simulation/missions` ("" ⇒ no user missions).
+    std::filesystem::path
+        assetDir;  ///< Holds `missions/` (schema, built-in pack) and `default-missions/`.
+    std::filesystem::path userDir;     ///< `~/.drone_simulation/missions` ("" ⇒ no user missions).
     std::filesystem::path libraryDir;  ///< `~/.drone_simulation/library` (may be empty).
     /// Data providers known besides the built-in presets (the user's own, FR-NET-02).
     std::set<std::string> extraProviders;

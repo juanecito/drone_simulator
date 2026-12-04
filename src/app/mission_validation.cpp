@@ -24,8 +24,8 @@ common::Result<std::unique_ptr<MissionValidation>> MissionValidation::create(
     missions::addBuiltInKeys(v->context, assetDir);
     for (const BuiltInPreset& p : builtInPresets()) {
         constexpr std::string_view kPrefix = "builtin.";
-        v->context.terrainPresets.insert(
-            p.key.starts_with(kPrefix) ? p.key.substr(kPrefix.size()) : p.key);
+        v->context.terrainPresets.insert(p.key.starts_with(kPrefix) ? p.key.substr(kPrefix.size())
+                                                                    : p.key);
     }
     return v;
 }
@@ -40,7 +40,8 @@ int validateMissionFiles(std::span<const std::filesystem::path> files, std::stri
     }
     int invalid = 0;
     for (const std::filesystem::path& file : files) {
-        const missions::MissionLoadResult r = missions::loadMissionFile(file, (*validation)->context);
+        const missions::MissionLoadResult r =
+            missions::loadMissionFile(file, (*validation)->context);
         out += r.report();
         if (r.valid()) {
             out += std::format("{}: valid ({} warning(s))\n", file.string(), r.warnings.size());

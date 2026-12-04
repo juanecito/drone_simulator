@@ -3,6 +3,8 @@
 
 // Missions tab: list, grouping, campaign locks, progress, details and reload (§4.11, FR-MIS-12).
 
+#include "ds/app/missions_panel.hpp"
+
 #include <QLabel>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -19,10 +21,10 @@
 
 #include "ds/app/main_window.hpp"
 #include "ds/app/missions_controller.hpp"
-#include "ds/app/missions_panel.hpp"
 #include "ds/common/json.hpp"
 #include "ds/storage/mission_store.hpp"
 #include "ds/storage/storage_service.hpp"
+
 #include "test_assets.hpp"
 
 namespace {
@@ -128,7 +130,8 @@ TEST(MissionsPanel, CampaignLocksProgressAndInvalidFiles) {
 
     auto* details = panel.findChild<QTextBrowser*>(QStringLiteral("MissionDetails"));
     ASSERT_TRUE(panel.selectMission("b2"));
-    EXPECT_TRUE(details->toPlainText().contains(QStringLiteral("Locked: needs 1 star on Basics one.")));
+    EXPECT_TRUE(
+        details->toPlainText().contains(QStringLiteral("Locked: needs 1 star on Basics one.")));
     ASSERT_TRUE(panel.selectMission("broken"));
     EXPECT_TRUE(details->toPlainText().contains(QStringLiteral("has errors")));
     EXPECT_TRUE(details->toPlainText().contains(QStringLiteral("missing required property")));
@@ -155,7 +158,8 @@ TEST(MissionsPanel, CampaignLocksProgressAndInvalidFiles) {
     EXPECT_EQ(b1->text(2), QString::fromUtf8("★☆☆"));
     EXPECT_EQ(b1->text(3), QStringLiteral("1:15.3"));
     ASSERT_TRUE(panel.selectMission("b1"));
-    EXPECT_TRUE(details->toPlainText().contains(QStringLiteral("1 attempt, best ★☆☆, fastest 1:15.3")));
+    EXPECT_TRUE(
+        details->toPlainText().contains(QStringLiteral("1 attempt, best ★☆☆, fastest 1:15.3")));
 }
 
 TEST(MissionsPanel, ReloadPicksUpNewFiles) {

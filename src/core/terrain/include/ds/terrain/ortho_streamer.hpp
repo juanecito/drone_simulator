@@ -35,12 +35,12 @@ struct OrthoStreamerSettings {
 
 /// @brief Counters for the UI and tests.
 struct OrthoStreamerStats {
-    std::size_t cachedTiles = 0;  ///< Tiles with imagery in the cache.
-    std::size_t cachedBytes = 0;  ///< Their memory use.
-    std::size_t emptyTiles = 0;   ///< Tiles known to hold no imagery.
+    std::size_t cachedTiles = 0;   ///< Tiles with imagery in the cache.
+    std::size_t cachedBytes = 0;   ///< Their memory use.
+    std::size_t emptyTiles = 0;    ///< Tiles known to hold no imagery.
     std::size_t waitingTiles = 0;  ///< Tiles waiting for online data (shown as far as it came).
-    std::size_t inFlight = 0;     ///< Jobs queued or running.
-    std::size_t built = 0;        ///< Tiles built since creation.
+    std::size_t inFlight = 0;      ///< Jobs queued or running.
+    std::size_t built = 0;         ///< Tiles built since creation.
 };
 
 /// @brief Levels of ancestors requested with each tile: they stand in while finer tiles are

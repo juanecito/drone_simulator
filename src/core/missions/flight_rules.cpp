@@ -124,11 +124,11 @@ std::optional<RuleWarning> FlightRulesMonitor::update(const FlightRuleSample& s)
     if (rules_.vlos.enabled) {
         const double distance = horizontalDistance(eye_, s.position);
         const double limit = vlosLimitM(s.visibilityM);
-        check(FlightRule::VlosDistance, active && distance >= kDistanceWarningFraction * limit,
-              active && distance > limit, grace,
-              std::format("Line of sight: {:.0f} m from the pilot — limit {:.0f} m", distance,
-                          limit),
-              now, failure);
+        check(
+            FlightRule::VlosDistance, active && distance >= kDistanceWarningFraction * limit,
+            active && distance > limit, grace,
+            std::format("Line of sight: {:.0f} m from the pilot — limit {:.0f} m", distance, limit),
+            now, failure);
 
         if (active && (lastVisibilityCheckS_ < 0.0 ||
                        now - lastVisibilityCheckS_ >= kVisibilityCheckPeriodS)) {

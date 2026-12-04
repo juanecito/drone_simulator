@@ -21,28 +21,28 @@ namespace ds::storage {
 
 /// @brief One row of `missions`.
 struct MissionIndexRecord {
-    std::string missionKey;               ///< `id` of the mission file.
-    std::string title;                    ///< Title.
-    std::string vehicleType = "aerial";   ///< `aerial` or `ground`.
-    std::string origin = "user";          ///< `builtin` or `user`.
-    std::string chapter;                  ///< "" ⇒ NULL.
-    int sortOrder = 0;                    ///< Order in the chapter.
-    std::string filePath;                 ///< Absolute path of the `.mission.json`.
-    std::string fileSha256;               ///< Hash of the file (changes are picked up).
-    int schemaVersion = 1;                ///< `schemaVersion` of the file.
-    std::string status = "valid";         ///< `valid`, `invalid` or `missing`.
-    std::string validationErrorsJson;     ///< JSON array of messages ("" ⇒ NULL).
+    std::string missionKey;              ///< `id` of the mission file.
+    std::string title;                   ///< Title.
+    std::string vehicleType = "aerial";  ///< `aerial` or `ground`.
+    std::string origin = "user";         ///< `builtin` or `user`.
+    std::string chapter;                 ///< "" ⇒ NULL.
+    int sortOrder = 0;                   ///< Order in the chapter.
+    std::string filePath;                ///< Absolute path of the `.mission.json`.
+    std::string fileSha256;              ///< Hash of the file (changes are picked up).
+    int schemaVersion = 1;               ///< `schemaVersion` of the file.
+    std::string status = "valid";        ///< `valid`, `invalid` or `missing`.
+    std::string validationErrorsJson;    ///< JSON array of messages ("" ⇒ NULL).
     /// @brief Equality (tests).
     bool operator==(const MissionIndexRecord&) const = default;
 };
 
 /// @brief Progress of one mission (`mission_progress` view).
 struct MissionProgress {
-    int attempts = 0;                  ///< Attempts.
-    int successes = 0;                 ///< Succeeded attempts.
-    int bestStars = 0;                 ///< 0 if none.
-    double bestScore = 0.0;            ///< 0 if none.
-    std::optional<double> bestTimeS;   ///< Fastest success.
+    int attempts = 0;                 ///< Attempts.
+    int successes = 0;                ///< Succeeded attempts.
+    int bestStars = 0;                ///< 0 if none.
+    double bestScore = 0.0;           ///< 0 if none.
+    std::optional<double> bestTimeS;  ///< Fastest success.
 };
 
 /// @brief A mission with its progress.
@@ -53,17 +53,17 @@ struct MissionListEntry {
 
 /// @brief One row of `mission_attempts`.
 struct MissionAttemptRecord {
-    std::optional<std::int64_t> id;          ///< Row id (empty before saving).
-    std::string missionKey;                  ///< Mission.
-    std::optional<std::int64_t> sessionId;   ///< Flight session, if recorded.
-    std::string startedAt;                   ///< ISO 8601 UTC.
-    std::string outcome = "failed";          ///< `succeeded`, `failed` or `aborted`.
-    std::string failureReason;               ///< "" ⇒ NULL.
-    double score = 0.0;                      ///< Total score.
-    int stars = 0;                           ///< 0–3.
-    double durationS = 0.0;                  ///< Mission time.
-    std::string terrainDataHash;             ///< FR-TER-O14 ("" ⇒ NULL, procedural terrain).
-    std::string resultsJson = "{}";          ///< Per-objective results, score breakdown.
+    std::optional<std::int64_t> id;         ///< Row id (empty before saving).
+    std::string missionKey;                 ///< Mission.
+    std::optional<std::int64_t> sessionId;  ///< Flight session, if recorded.
+    std::string startedAt;                  ///< ISO 8601 UTC.
+    std::string outcome = "failed";         ///< `succeeded`, `failed` or `aborted`.
+    std::string failureReason;              ///< "" ⇒ NULL.
+    double score = 0.0;                     ///< Total score.
+    int stars = 0;                          ///< 0–3.
+    double durationS = 0.0;                 ///< Mission time.
+    std::string terrainDataHash;            ///< FR-TER-O14 ("" ⇒ NULL, procedural terrain).
+    std::string resultsJson = "{}";         ///< Per-objective results, score breakdown.
     /// @brief Equality (tests).
     bool operator==(const MissionAttemptRecord&) const = default;
 };

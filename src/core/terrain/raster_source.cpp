@@ -26,10 +26,10 @@
 namespace ds::terrain {
 namespace {
 
-constexpr int kFillRadiusPx = 8;      // NoData voids up to this distance are interpolated.
-constexpr int kTilePx = 128;          // Side of a filtered tile, decimated pixels.
-constexpr int kMaxMedianPx = 6;       // Largest spike-filter half-width before coarser cells.
-constexpr int kMaxGaussPx = 24;       // Largest smoothing half-width before coarser cells.
+constexpr int kFillRadiusPx = 8;  // NoData voids up to this distance are interpolated.
+constexpr int kTilePx = 128;      // Side of a filtered tile, decimated pixels.
+constexpr int kMaxMedianPx = 6;   // Largest spike-filter half-width before coarser cells.
+constexpr int kMaxGaussPx = 24;   // Largest smoothing half-width before coarser cells.
 constexpr std::size_t kTileCacheBytes = 64ULL << 20U;  // Filtered tiles of every source.
 constexpr int kStatsSizePx = 512;     // Longest side of the reduced read for min/max/NoData.
 constexpr int kCoverageSamples = 64;  // Points per side when checking a rectangle is covered.
@@ -236,8 +236,8 @@ std::atomic<std::uint64_t> nextSerial{1};
 // ---------------------------------------------------------------------------------------------
 
 struct RasterSource::Layout {
-    std::string datasetPath;  // File, or the in-memory VRT of a mosaic.
-    std::string vrtPath;      // In-memory VRT to delete ("" if none).
+    std::string datasetPath;            // File, or the in-memory VRT of a mosaic.
+    std::string vrtPath;                // In-memory VRT to delete ("" if none).
     std::vector<std::string> memFiles;  // In-memory payloads to delete.
     std::span<const char* const> drivers;
     int band = 1;

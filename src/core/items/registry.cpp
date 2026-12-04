@@ -442,7 +442,9 @@ std::optional<RayHit> ItemRegistry::raycast(const Vec3& origin, const Vec3& dire
         const Shape& s = item.shape;
         std::optional<double> t;
         switch (s.kind) {
-            case Shape::Kind::Box: t = rayBox(o, d, s.offsetM - s.halfExtentsM, s.offsetM + s.halfExtentsM); break;
+            case Shape::Kind::Box:
+                t = rayBox(o, d, s.offsetM - s.halfExtentsM, s.offsetM + s.halfExtentsM);
+                break;
             case Shape::Kind::Sphere: t = raySphere(o, d, s.offsetM, s.radiusM); break;
             case Shape::Kind::Cylinder: t = rayCylinder(o, d, s.radiusM, s.bottomM, s.topM); break;
             default: break;

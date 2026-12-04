@@ -3,6 +3,8 @@
 
 // The list of available missions built at start-up (FR-MIS-01, FR-MIS-01b, FR-DB-09).
 
+#include "ds/app/mission_library.hpp"
+
 #include <QTemporaryDir>
 
 #include <gtest/gtest.h>
@@ -11,11 +13,11 @@
 #include <filesystem>
 #include <fstream>
 
-#include "test_assets.hpp"
-#include "ds/app/mission_library.hpp"
 #include "ds/common/json.hpp"
 #include "ds/storage/mission_store.hpp"
 #include "ds/storage/storage_service.hpp"
+
+#include "test_assets.hpp"
 
 namespace {
 
@@ -41,16 +43,15 @@ TEST(MissionLibrary, DefaultMissionIsInstalledAndListedAtStart) {
     ASSERT_TRUE(service) << service.error().message;
     // The assets without the built-in pack: only the user's folder is listed.
     const fs::path assets = ds::test::assetsWithoutMissionPack(home.path().toStdString());
-    const MissionFolders folders{.assetDir = assets,
-                                 .userDir = data / "missions",
-                                 .libraryDir = data / "library"};
+    const MissionFolders folders{
+        .assetDir = assets, .userDir = data / "missions", .libraryDir = data / "library"};
 
     auto library = loadMissionLibrary(folders, service->get());
     ASSERT_TRUE(library) << library.error().message;
     const fs::path installed = data / "missions" / "first-flight.mission.json";
     ASSERT_EQ(library->installed, std::vector<fs::path>{installed});
-    const auto entry = std::ranges::find(library->entries, "first-flight",
-                                         &ds::missions::CatalogEntry::key);
+    const auto entry =
+        std::ranges::find(library->entries, "first-flight", &ds::missions::CatalogEntry::key);
     ASSERT_NE(entry, library->entries.end());
     EXPECT_EQ(entry->origin, ds::missions::MissionOrigin::User);
     EXPECT_TRUE(entry->load.valid()) << entry->load.report();
@@ -91,8 +92,8 @@ TEST(MissionLibrary, DefaultMissionIsInstalledAndListedAtStart) {
 
     // Without a user folder only the built-in missions are listed (none here), and the user's
     // rows are kept as missing.
-    library = loadMissionLibrary({.assetDir = assets, .userDir = {}, .libraryDir = {}},
-                                 service->get());
+    library =
+        loadMissionLibrary({.assetDir = assets, .userDir = {}, .libraryDir = {}}, service->get());
     ASSERT_TRUE(library);
     EXPECT_TRUE(library->entries.empty());
     rows = index(**service);
@@ -117,17 +118,16 @@ TEST(MissionLibrary, BuiltInPackIsListedNextToTheUserMissions) {
     for (const auto& entry : library->entries) {
         EXPECT_TRUE(entry.load.valid()) << entry.load.report();
     }
-    const auto hover = std::ranges::find(library->entries, "basics-01-hover",
-                                         &ds::missions::CatalogEntry::key);
+    const auto hover =
+        std::ranges::find(library->entries, "basics-01-hover", &ds::missions::CatalogEntry::key);
     ASSERT_NE(hover, library->entries.end());
     EXPECT_EQ(index(**service).size(), library->entries.size());
 }
 
 TEST(MissionLibrary, MissingSchemaIsAnError) {
     const QTemporaryDir assets;
-    EXPECT_FALSE(loadMissionLibrary({.assetDir = assets.path().toStdString(), .userDir = {},
-                                     .libraryDir = {}},
-                                    nullptr));
+    EXPECT_FALSE(loadMissionLibrary(
+        {.assetDir = assets.path().toStdString(), .userDir = {}, .libraryDir = {}}, nullptr));
 }
 
 }  // namespace

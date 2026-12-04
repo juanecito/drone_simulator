@@ -151,7 +151,8 @@ private:
     // ----- parsing -----------------------------------------------------------------
 
     std::optional<MissionPosition> position(const Json& j, const std::string& path) {
-        const int forms = static_cast<int>(j.contains("geo")) + static_cast<int>(j.contains("utm")) +
+        const int forms = static_cast<int>(j.contains("geo")) +
+                          static_cast<int>(j.contains("utm")) +
                           static_cast<int>(j.contains("local"));
         if (forms != 1) {
             error(path, forms == 0 ? "needs a position: one of geo, utm or local"
@@ -159,8 +160,8 @@ private:
             return std::nullopt;
         }
         MissionPosition p;
-        p.altitudeRef = text(j, "altRef", "AGL") == "AMSL" ? items::AltitudeRef::Amsl
-                                                           : items::AltitudeRef::Agl;
+        p.altitudeRef =
+            text(j, "altRef", "AGL") == "AMSL" ? items::AltitudeRef::Amsl : items::AltitudeRef::Agl;
         if (j.contains("geo")) {
             p.kind = MissionPosition::Kind::Geo;
             p.latitudeDeg = j["geo"][0].get<double>();
@@ -218,7 +219,7 @@ private:
             t.origin = geo::LatLon{o["geo"][0].get<double>(), o["geo"][1].get<double>()};
             t.originAltitudeM = o["geo"][2].get<double>();
             t.originAltitudeRef = text(o, "altRef", "AGL") == "AMSL" ? items::AltitudeRef::Amsl
-                                                                      : items::AltitudeRef::Agl;
+                                                                     : items::AltitudeRef::Agl;
         }
         if (j.contains("extent")) {
             t.extent = terrain::Extent{j["extent"]["widthM"].get<double>(),
@@ -428,7 +429,8 @@ private:
 
     void parseVehicle(const Json& j, MissionDefinition& m) {
         VehicleSpec& v = m.vehicle;
-        v.type = j["type"].get<std::string>() == "ground" ? VehicleType::Ground : VehicleType::Aerial;
+        v.type =
+            j["type"].get<std::string>() == "ground" ? VehicleType::Ground : VehicleType::Aerial;
         v.profile = text(j, "profile");
         v.allowProfileChange = flag(j, "allowProfileChange", false);
         if (j.contains("customProfile")) {
@@ -447,16 +449,18 @@ private:
             }
             return;
         }
-        const auto& known = v.type == VehicleType::Aerial ? ctx_.aerialProfiles : ctx_.groundProfiles;
-        const auto& other = v.type == VehicleType::Aerial ? ctx_.groundProfiles : ctx_.aerialProfiles;
+        const auto& known =
+            v.type == VehicleType::Aerial ? ctx_.aerialProfiles : ctx_.groundProfiles;
+        const auto& other =
+            v.type == VehicleType::Aerial ? ctx_.groundProfiles : ctx_.aerialProfiles;
         if (other.contains(v.profile)) {
-            error("vehicle.profile", std::format("\"{}\" is a {} profile, but the mission is for a "
-                                                 "{} vehicle",
-                                                 v.profile,
-                                                 vehicleWord(v.type == VehicleType::Aerial
-                                                                 ? VehicleType::Ground
-                                                                 : VehicleType::Aerial),
-                                                 vehicleWord(v.type)));
+            error("vehicle.profile",
+                  std::format("\"{}\" is a {} profile, but the mission is for a "
+                              "{} vehicle",
+                              v.profile,
+                              vehicleWord(v.type == VehicleType::Aerial ? VehicleType::Ground
+                                                                        : VehicleType::Aerial),
+                              vehicleWord(v.type)));
         } else if (!known.empty() && !known.contains(v.profile)) {
             error("vehicle.profile", std::format("unknown vehicle profile \"{}\"", v.profile));
         }
@@ -497,7 +501,9 @@ private:
         r.requireLightsOn = flag(j, "requireLightsOn", false);
         r.daylightOnly = flag(j, "daylightOnly", false);
         const std::string endAt = text(j, "endAt");
-        r.endAt = endAt == "sunset" ? EndAt::Sunset : endAt == "sunrise" ? EndAt::Sunrise : EndAt::Never;
+        r.endAt = endAt == "sunset"    ? EndAt::Sunset
+                  : endAt == "sunrise" ? EndAt::Sunrise
+                                       : EndAt::Never;
 
         // Overrides of the default flight rules (FR-MIS-06c).
         auto& s = r.specialRules;
@@ -505,15 +511,16 @@ private:
             if (!r.maxAltitudeAglM) {
                 s.emplace_back("No height limit (the 120 m AGL rule is lifted)");
             } else if (*r.maxAltitudeAglM != kDefaultMaxAglM) {
-                s.push_back(std::format("Height limit {:g} m AGL (instead of 120 m)",
-                                        *r.maxAltitudeAglM));
+                s.push_back(
+                    std::format("Height limit {:g} m AGL (instead of 120 m)", *r.maxAltitudeAglM));
             }
         }
         if (!r.vlos.enabled) {
             s.emplace_back("Beyond visual line of sight: VLOS is not required");
         } else {
             if (r.vlos.maxDistanceM != kDefaultVlosDistanceM) {
-                s.push_back(std::format("VLOS distance {:g} m (instead of 500 m)", r.vlos.maxDistanceM));
+                s.push_back(
+                    std::format("VLOS distance {:g} m (instead of 500 m)", r.vlos.maxDistanceM));
             }
             if (r.vlos.maxHiddenS != kDefaultVlosHiddenS) {
                 s.push_back(std::format("Drone may be hidden for {:g} s (instead of 5 s)",
@@ -521,8 +528,8 @@ private:
             }
         }
         if (r.graceS != kDefaultGraceS) {
-            s.push_back(std::format("Rule violations fail the mission after {:g} s (instead of 3 s)",
-                                    r.graceS));
+            s.push_back(std::format(
+                "Rule violations fail the mission after {:g} s (instead of 3 s)", r.graceS));
         }
         if (r.allowKeyboard) {
             s.emplace_back("Keyboard flying allowed");
@@ -585,8 +592,8 @@ private:
                     error(std::format("{}.{}", path, key),
                           std::format("does not apply to a {}", items::itemTypeName(item.type)));
                 }
-                if (key != "type" && key != "id" && key != "name" && key != "geo" &&
-                    key != "utm" && key != "local" && key != "altRef" && key != "headingDeg") {
+                if (key != "type" && key != "id" && key != "name" && key != "geo" && key != "utm" &&
+                    key != "local" && key != "altRef" && key != "headingDeg") {
                     item.properties[key] = value;
                 }
             }
@@ -667,8 +674,9 @@ private:
                 o.position = position(j["position"], path + ".position");
             }
             if (const auto [it, inserted] = seen.emplace(o.id, i); !inserted) {
-                error(path + ".id", std::format("duplicate objective id \"{}\" (also objectives[{}])",
-                                                o.id, it->second));
+                error(path + ".id",
+                      std::format("duplicate objective id \"{}\" (also objectives[{}])", o.id,
+                                  it->second));
             }
             if (!objectiveAllowed(o.type, m.vehicle.type)) {
                 error(path + ".type",
@@ -698,7 +706,8 @@ private:
         if (result_.errors.empty()) {
             checkCycles(m);
         }
-        if (std::ranges::none_of(m.objectives, [](const ObjectiveSpec& o) { return !o.optional; })) {
+        if (std::ranges::none_of(m.objectives,
+                                 [](const ObjectiveSpec& o) { return !o.optional; })) {
             error("objectives", "at least one objective must be required (not optional)");
         }
     }
@@ -851,9 +860,10 @@ private:
             }
             auto xz = horizontalPosition(p, origin);
             if (xz && t.extent && !t.extent->contains(xz->x, xz->y)) {
-                error(path, std::format("is outside the terrain extent ({:g} × {:g} m around the "
-                                        "origin): {:.0f} m east, {:.0f} m north",
-                                        t.extent->widthM, t.extent->lengthM, xz->x + 0.0, 0.0 - xz->y));
+                error(path,
+                      std::format("is outside the terrain extent ({:g} × {:g} m around the "
+                                  "origin): {:.0f} m east, {:.0f} m north",
+                                  t.extent->widthM, t.extent->lengthM, xz->x + 0.0, 0.0 - xz->y));
             }
             return xz;
         };
@@ -874,10 +884,11 @@ private:
                 const double y = std::clamp(0.0, probe.shape.bottomM, probe.shape.topM);
                 const bool inside = probe.contains(items::Vec3(spawn->x, y, spawn->y));
                 if (item.type == ItemType::NoFlyZone && inside) {
-                    error(path, std::format("no-fly zone \"{}\" contains the spawn point", item.id));
+                    error(path,
+                          std::format("no-fly zone \"{}\" contains the spawn point", item.id));
                 } else if (item.type == ItemType::Geofence && !inside) {
-                    error(path, std::format("geofence \"{}\" does not contain the spawn point",
-                                            item.id));
+                    error(path,
+                          std::format("geofence \"{}\" does not contain the spawn point", item.id));
                 }
             }
         }
@@ -923,16 +934,19 @@ private:
         const auto& stars = m.scoring.stars;
         for (std::size_t i = 0; i < stars.size(); ++i) {
             const std::string path = std::format("scoring.stars[{}]", i);
-            if (stars[i].maxTimeS && m.rules.timeLimitS && *stars[i].maxTimeS > *m.rules.timeLimitS) {
+            if (stars[i].maxTimeS && m.rules.timeLimitS &&
+                *stars[i].maxTimeS > *m.rules.timeLimitS) {
                 warning(path + ".maxTimeS", "is longer than the time limit, so it never matters");
             }
             if (stars[i].minBatteryPct && *stars[i].minBatteryPct < m.rules.minBatteryPct) {
-                warning(path + ".minBatteryPct", "is below rules.minBatteryPct, so it never matters");
+                warning(path + ".minBatteryPct",
+                        "is below rules.minBatteryPct, so it never matters");
             }
             if (stars[i].maxErrorM &&
                 std::ranges::none_of(m.objectives, [](const ObjectiveSpec& o) {
                     return o.type == ObjectiveType::Land || o.type == ObjectiveType::Park ||
-                           o.type == ObjectiveType::Hover || o.type == ObjectiveType::ReachWaypoint ||
+                           o.type == ObjectiveType::Hover ||
+                           o.type == ObjectiveType::ReachWaypoint ||
                            o.type == ObjectiveType::Deliver || o.type == ObjectiveType::ReturnHome;
                 })) {
                 warning(path + ".maxErrorM", "no objective measures a position error");
@@ -973,9 +987,9 @@ private:
         const std::string preset = text(w, "preset", text(base, "preset"));
         const auto temperature = value("temperatureC");
         const auto humidity = value("humidityPct");
-        const bool snow = preset == "light-snow" || preset == "heavy-snow" ||
-                          (w.contains("precipitation") &&
-                           text(w["precipitation"], "type") == "snow");
+        const bool snow =
+            preset == "light-snow" || preset == "heavy-snow" ||
+            (w.contains("precipitation") && text(w["precipitation"], "type") == "snow");
         if (snow && temperature && *temperature > kSnowMaxTemperatureC) {
             error(path, std::format("snow at {:g} °C is not possible (at most {:g} °C)",
                                     *temperature, kSnowMaxTemperatureC));
@@ -989,7 +1003,8 @@ private:
         if (preset == "thunderstorm" && number(windObj, "level", 0) < 2) {
             warning(path, "a thunderstorm with calm wind is unusual (wind level below 2)");
         }
-        const Json& clouds = w.contains("clouds") ? w["clouds"] : base.value("clouds", Json::array());
+        const Json& clouds =
+            w.contains("clouds") ? w["clouds"] : base.value("clouds", Json::array());
         double lowestBase = 1e9;
         for (std::size_t i = 0; i < clouds.size(); ++i) {
             const double b = clouds[i]["baseM"].get<double>();
@@ -1081,9 +1096,8 @@ MissionLoadResult loadMissionFile(const std::filesystem::path& file,
         return result;
     }
     if (size > kMaxMissionFileBytes) {
-        result.errors.push_back(
-            {"(root)", std::format("the file is too large ({} bytes, limit {})", size,
-                                   kMaxMissionFileBytes)});
+        result.errors.push_back({"(root)", std::format("the file is too large ({} bytes, limit {})",
+                                                       size, kMaxMissionFileBytes)});
         return result;
     }
     std::ifstream in(file, std::ios::binary);

@@ -138,9 +138,8 @@ int main(int argc, char* argv[]) {
 
     // FR-MIS-01/01b: the list of available missions — built-in pack plus the user's folder,
     // where the default mission is installed if it is missing — indexed in the database.
-    ds::app::MissionFolders missionFolders{.assetDir = ds::app::findAssetDirectory(),
-                                           .userDir = {},
-                                           .libraryDir = {}};
+    ds::app::MissionFolders missionFolders{
+        .assetDir = ds::app::findAssetDirectory(), .userDir = {}, .libraryDir = {}};
     if (const auto dataDir = ds::storage::prepareDataDirectory(ds::storage::homeDirectory())) {
         missionFolders.userDir = *dataDir / "missions";
         missionFolders.libraryDir = *dataDir / "library";

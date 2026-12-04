@@ -206,9 +206,7 @@ bool Shape::contains(const Vec3& p) const noexcept {
 void Shape::localBounds(Vec3& lo, Vec3& hi) const noexcept {
     const auto clampY = [](double v) { return std::clamp(v, -kBig, kBig); };
     switch (kind) {
-        case Kind::Point:
-            lo = hi = Vec3(0.0);
-            return;
+        case Kind::Point: lo = hi = Vec3(0.0); return;
         case Kind::Sphere:
             lo = offsetM - Vec3(radiusM);
             hi = offsetM + Vec3(radiusM);
@@ -775,9 +773,8 @@ std::optional<SurfaceContact> obstacleContact(const Item& item, const Vec3& p) {
             const double hw = s.halfExtentsM.x;
             const double hh = s.halfExtentsM.y;
             const double t = gateFrameThicknessM(hw, hh);
-            const double below = item.altitudeRef == AltitudeRef::Agl
-                                     ? std::max(item.altitudeM - hh - t, 0.0)
-                                     : 0.0;
+            const double below =
+                item.altitudeRef == AltitudeRef::Agl ? std::max(item.altitudeM - hh - t, 0.0) : 0.0;
             const double postBottom = -hh - t - below;
             for (const auto& [centre, half] :
                  {std::pair{Vec3(0.0, hh + 0.5 * t, 0.0), Vec3(hw + t, 0.5 * t, 0.5 * t)},

@@ -66,16 +66,16 @@ struct LidarOptions {
 
 /// @brief What a rasterization produced (also stored in the COG's metadata).
 struct LidarSummary {
-    std::uint64_t points = 0;        ///< Points read.
-    std::uint64_t groundPoints = 0;  ///< Ground (class 2) and water (class 9) points used.
-    std::uint64_t dropped = 0;       ///< Withheld and noise (classes 7, 18) points.
-    double resolutionM = 0.0;        ///< Cell size.
-    int widthPx = 0;                 ///< Grid columns.
-    int heightPx = 0;                ///< Grid rows.
-    std::uint64_t filledCells = 0;   ///< Empty cells filled by TIN / IDW.
-    std::uint64_t noDataCells = 0;   ///< Cells left without a height.
-    std::string crs;                 ///< CRS of the grid.
-    std::string interpolation;       ///< "tin" or "idw".
+    std::uint64_t points = 0;         ///< Points read.
+    std::uint64_t groundPoints = 0;   ///< Ground (class 2) and water (class 9) points used.
+    std::uint64_t dropped = 0;        ///< Withheld and noise (classes 7, 18) points.
+    double resolutionM = 0.0;         ///< Cell size.
+    int widthPx = 0;                  ///< Grid columns.
+    int heightPx = 0;                 ///< Grid rows.
+    std::uint64_t filledCells = 0;    ///< Empty cells filled by TIN / IDW.
+    std::uint64_t noDataCells = 0;    ///< Cells left without a height.
+    std::string crs;                  ///< CRS of the grid.
+    std::string interpolation;        ///< "tin" or "idw".
     std::string cellHeight = "mean";  ///< "mean" or "lowest".
 };
 

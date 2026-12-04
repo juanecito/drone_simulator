@@ -142,17 +142,17 @@ struct FrameInput {
 
 /// @brief Counters of the last frame (FR-GFX-17).
 struct FrameStats {
-    int drawCalls = 0;            ///< Draw and dispatch calls.
-    int chunksDrawn = 0;          ///< Terrain chunks drawn.
-    int chunksCulled = 0;         ///< Chunks outside the view frustum.
-    int objectsDrawn = 0;         ///< Object draw items drawn.
-    int shadowCascades = 0;       ///< Shadow cascades rendered (0 when no light casts).
-    int spotLights = 0;           ///< Spot lights of the main view.
-    int precipitation = 0;        ///< Rain drops or snowflakes drawn in the main view.
-    std::uint64_t triangles = 0;  ///< Triangles submitted.
-    std::size_t gpuChunks = 0;    ///< Chunk meshes resident on the GPU.
-    std::size_t orthoTiles = 0;   ///< Orthophoto tiles resident on the GPU.
-    std::size_t orthoBytes = 0;   ///< GPU memory of the orthophoto texture array.
+    int drawCalls = 0;             ///< Draw and dispatch calls.
+    int chunksDrawn = 0;           ///< Terrain chunks drawn.
+    int chunksCulled = 0;          ///< Chunks outside the view frustum.
+    int objectsDrawn = 0;          ///< Object draw items drawn.
+    int shadowCascades = 0;        ///< Shadow cascades rendered (0 when no light casts).
+    int spotLights = 0;            ///< Spot lights of the main view.
+    int precipitation = 0;         ///< Rain drops or snowflakes drawn in the main view.
+    std::uint64_t triangles = 0;   ///< Triangles submitted.
+    std::size_t gpuChunks = 0;     ///< Chunk meshes resident on the GPU.
+    std::size_t orthoTiles = 0;    ///< Orthophoto tiles resident on the GPU.
+    std::size_t orthoBytes = 0;    ///< GPU memory of the orthophoto texture array.
     std::size_t orthoUploads = 0;  ///< Orthophoto tiles uploaded this frame.
     int overlayCommands = 0;       ///< 2D overlay commands drawn (renderOverlay()).
 };
@@ -265,8 +265,7 @@ private:
     struct Impl;
     void renderView(const FrameTarget& target, const ViewRect& rect, const FrameInput& input,
                     bool mainView);
-    void renderLocalSpotLights(const FrameInput& input, const Camera& camera,
-                                bool mainView);
+    void renderLocalSpotLights(const FrameInput& input, const Camera& camera, bool mainView);
     void renderWeather(const FrameInput& input, const Camera& camera);
     void renderAtmosphere(const FrameInput& input);
 

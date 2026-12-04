@@ -152,7 +152,7 @@ TEST(ItemRegistry, GenerationalIdsGoStale) {
     EXPECT_EQ(reg.get(*a), nullptr);
     const auto b = reg.add(makeItem(ItemType::Waypoint, "w2", Vec3(0)));
     ASSERT_TRUE(b);
-    EXPECT_EQ(b->index, a->index);  // Slot reused…
+    EXPECT_EQ(b->index, a->index);            // Slot reused…
     EXPECT_NE(b->generation, a->generation);  // …with a new generation.
     EXPECT_EQ(reg.get(*a), nullptr);
     EXPECT_EQ(ItemId::fromValue(b->value()), *b);
@@ -211,8 +211,8 @@ TEST(ItemRegistry, UndoNeverReissuesALaterGeneration) {
     const auto a = reg.add(makeItem(ItemType::Waypoint, "a", Vec3(0)));
     reg.remove(*a);
     const auto b = reg.add(makeItem(ItemType::Waypoint, "b", Vec3(0)));  // Reuses the slot.
-    ASSERT_TRUE(reg.undo());  // Remove b.
-    ASSERT_TRUE(reg.undo());  // Restore a.
+    ASSERT_TRUE(reg.undo());                                             // Remove b.
+    ASSERT_TRUE(reg.undo());                                             // Restore a.
     EXPECT_NE(reg.get(*a), nullptr);
     reg.clearHistory();
     reg.remove(*a);
@@ -223,12 +223,12 @@ TEST(ItemRegistry, UndoNeverReissuesALaterGeneration) {
 
 TEST(ItemRegistry, SpatialQueriesAndRaycast) {
     ItemRegistry reg(10.0);
-    const auto near = reg.add(makeItem(ItemType::Obstacle, "near", Vec3(20, 0, 0),
-                                       Json{{"sizeM", {2, 10, 2}}}));
-    const auto far = reg.add(makeItem(ItemType::Obstacle, "far", Vec3(500, 0, 0),
-                                      Json{{"shape", "tree"}}));
-    const auto zone = reg.add(makeItem(ItemType::NoFlyZone, "nfz", Vec3(0),
-                                       Json{{"radiusM", 5000}}));
+    const auto near =
+        reg.add(makeItem(ItemType::Obstacle, "near", Vec3(20, 0, 0), Json{{"sizeM", {2, 10, 2}}}));
+    const auto far =
+        reg.add(makeItem(ItemType::Obstacle, "far", Vec3(500, 0, 0), Json{{"shape", "tree"}}));
+    const auto zone =
+        reg.add(makeItem(ItemType::NoFlyZone, "nfz", Vec3(0), Json{{"radiusM", 5000}}));
     EXPECT_EQ(reg.queryRadius(Vec3(0, 5, 0), 25.0).size(), 2U);  // near + huge zone.
     EXPECT_EQ(reg.containing(Vec3(500, 3, 1)), (std::vector{*far, *zone}));
     const auto hit = reg.raycast(Vec3(0, 5, 0), Vec3(1, 0, 0), 1000.0);

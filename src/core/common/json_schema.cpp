@@ -17,14 +17,51 @@ namespace {
 constexpr int kMaxDepth = 200;  // Guards against `$ref` cycles that never descend.
 
 const std::unordered_set<std::string_view>& knownKeywords() {
-    static const std::unordered_set<std::string_view> kKeywords{
-        "$schema", "$id", "$defs", "$ref", "$comment", "title", "description", "default",
-        "examples", "deprecated", "readOnly", "writeOnly", "format", "type", "enum", "const",
-        "properties", "required", "additionalProperties", "patternProperties", "propertyNames",
-        "minProperties", "maxProperties", "dependentRequired", "items", "prefixItems",
-        "minItems", "maxItems", "uniqueItems", "contains", "minimum", "maximum",
-        "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength",
-        "pattern", "allOf", "anyOf", "oneOf", "not", "if", "then", "else"};
+    static const std::unordered_set<std::string_view> kKeywords{"$schema",
+                                                                "$id",
+                                                                "$defs",
+                                                                "$ref",
+                                                                "$comment",
+                                                                "title",
+                                                                "description",
+                                                                "default",
+                                                                "examples",
+                                                                "deprecated",
+                                                                "readOnly",
+                                                                "writeOnly",
+                                                                "format",
+                                                                "type",
+                                                                "enum",
+                                                                "const",
+                                                                "properties",
+                                                                "required",
+                                                                "additionalProperties",
+                                                                "patternProperties",
+                                                                "propertyNames",
+                                                                "minProperties",
+                                                                "maxProperties",
+                                                                "dependentRequired",
+                                                                "items",
+                                                                "prefixItems",
+                                                                "minItems",
+                                                                "maxItems",
+                                                                "uniqueItems",
+                                                                "contains",
+                                                                "minimum",
+                                                                "maximum",
+                                                                "exclusiveMinimum",
+                                                                "exclusiveMaximum",
+                                                                "multipleOf",
+                                                                "minLength",
+                                                                "maxLength",
+                                                                "pattern",
+                                                                "allOf",
+                                                                "anyOf",
+                                                                "oneOf",
+                                                                "not",
+                                                                "if",
+                                                                "then",
+                                                                "else"};
     return kKeywords;
 }
 
@@ -131,7 +168,8 @@ std::string pointerToDotted(std::string_view pointer) {
     while (pos <= pointer.size()) {
         const std::size_t next = std::min(pointer.find('/', pos), pointer.size());
         const std::string token = unescapeToken(pointer.substr(pos, next - pos));
-        if (!token.empty() && std::ranges::all_of(token, [](char c) { return c >= '0' && c <= '9'; })) {
+        if (!token.empty() &&
+            std::ranges::all_of(token, [](char c) { return c >= '0' && c <= '9'; })) {
             out += std::format("[{}]", token);
         } else {
             if (!out.empty()) {
@@ -164,8 +202,8 @@ struct JsonSchema::Impl {
         const auto sub = [&](const Json& s, std::string_view key) -> Result<void> {
             return check(s, std::format("{}/{}", where, key));
         };
-        for (const char* key : {"additionalProperties", "propertyNames", "items", "contains",
-                                "not", "if", "then", "else"}) {
+        for (const char* key : {"additionalProperties", "propertyNames", "items", "contains", "not",
+                                "if", "then", "else"}) {
             if (schema.contains(key)) {
                 if (auto ok = sub(schema[key], key); !ok) {
                     return ok;
@@ -216,9 +254,8 @@ struct JsonSchema::Impl {
         if (schema.contains("$ref")) {
             const Json& ref = schema["$ref"];
             if (!ref.is_string() || !ref.get<std::string>().starts_with('#')) {
-                return makeError(
-                    std::format("schema {}/$ref: only local references (\"#/...\") are supported",
-                                where));
+                return makeError(std::format(
+                    "schema {}/$ref: only local references (\"#/...\") are supported", where));
             }
             if (resolve(ref.get<std::string>()) == nullptr) {
                 return makeError(std::format("schema {}/$ref: \"{}\" does not exist", where,
@@ -333,8 +370,8 @@ struct JsonSchema::Impl {
                     list += list.empty() ? "" : ", ";
                     list += shortDump(v);
                 }
-                add(ctx, pointer, std::format("must be one of {} (got {})", list,
-                                              shortDump(instance)));
+                add(ctx, pointer,
+                    std::format("must be one of {} (got {})", list, shortDump(instance)));
             }
         }
         if (instance.is_number()) {
@@ -353,8 +390,9 @@ struct JsonSchema::Impl {
                    Context& ctx) const {
         if (type.is_string()) {
             if (!hasType(instance, type.get<std::string>())) {
-                add(ctx, pointer, std::format("must be of type {} (got {})",
-                                              type.get<std::string>(), typeName(instance)));
+                add(ctx, pointer,
+                    std::format("must be of type {} (got {})", type.get<std::string>(),
+                                typeName(instance)));
                 return false;
             }
             return true;
@@ -399,29 +437,31 @@ struct JsonSchema::Impl {
                      Context& ctx) const {
         const std::size_t n = codePoints(v);
         if (s.contains("minLength") && n < s["minLength"].get<std::size_t>()) {
-            add(ctx, pointer, n == 0 ? std::string("must not be empty")
-                                     : std::format("must have at least {} characters",
-                                                   s["minLength"].get<std::size_t>()));
+            add(ctx, pointer,
+                n == 0 ? std::string("must not be empty")
+                       : std::format("must have at least {} characters",
+                                     s["minLength"].get<std::size_t>()));
         }
         if (s.contains("maxLength") && n > s["maxLength"].get<std::size_t>()) {
-            add(ctx, pointer, std::format("must have at most {} characters",
-                                          s["maxLength"].get<std::size_t>()));
+            add(ctx, pointer,
+                std::format("must have at most {} characters", s["maxLength"].get<std::size_t>()));
         }
         if (s.contains("pattern") && !matches(s["pattern"].get<std::string>(), v)) {
-            add(ctx, pointer, std::format("\"{}\" does not match the pattern {}", v,
-                                          s["pattern"].get<std::string>()));
+            add(ctx, pointer,
+                std::format("\"{}\" does not match the pattern {}", v,
+                            s["pattern"].get<std::string>()));
         }
     }
 
     void checkArray(const Json& s, const Json& v, const std::string& pointer, Context& ctx,
                     int depth) const {
         if (s.contains("minItems") && v.size() < s["minItems"].get<std::size_t>()) {
-            add(ctx, pointer, std::format("must have at least {} elements",
-                                          s["minItems"].get<std::size_t>()));
+            add(ctx, pointer,
+                std::format("must have at least {} elements", s["minItems"].get<std::size_t>()));
         }
         if (s.contains("maxItems") && v.size() > s["maxItems"].get<std::size_t>()) {
-            add(ctx, pointer, std::format("must have at most {} elements",
-                                          s["maxItems"].get<std::size_t>()));
+            add(ctx, pointer,
+                std::format("must have at most {} elements", s["maxItems"].get<std::size_t>()));
         }
         std::size_t first = 0;
         if (s.contains("prefixItems")) {
@@ -466,12 +506,14 @@ struct JsonSchema::Impl {
             }
         }
         if (s.contains("minProperties") && v.size() < s["minProperties"].get<std::size_t>()) {
-            add(ctx, pointer, std::format("must have at least {} properties",
-                                          s["minProperties"].get<std::size_t>()));
+            add(ctx, pointer,
+                std::format("must have at least {} properties",
+                            s["minProperties"].get<std::size_t>()));
         }
         if (s.contains("maxProperties") && v.size() > s["maxProperties"].get<std::size_t>()) {
-            add(ctx, pointer, std::format("must have at most {} properties",
-                                          s["maxProperties"].get<std::size_t>()));
+            add(ctx, pointer,
+                std::format("must have at most {} properties",
+                            s["maxProperties"].get<std::size_t>()));
         }
         if (s.contains("dependentRequired")) {
             for (const auto& [name, deps] : s["dependentRequired"].items()) {
@@ -480,8 +522,8 @@ struct JsonSchema::Impl {
                 }
                 for (const Json& dep : deps) {
                     if (!v.contains(dep.get<std::string>())) {
-                        add(ctx, pointer, std::format("\"{}\" requires \"{}\"", name,
-                                                      dep.get<std::string>()));
+                        add(ctx, pointer,
+                            std::format("\"{}\" requires \"{}\"", name, dep.get<std::string>()));
                     }
                 }
             }

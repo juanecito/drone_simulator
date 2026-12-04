@@ -43,13 +43,13 @@ struct RuleWarning {
 
 /// @brief Inputs of one tick.
 struct FlightRuleSample {
-    double timeS = 0.0;              ///< Simulation time.
-    items::Vec3 position{0.0};       ///< Vehicle position (world).
-    double aglM = 0.0;               ///< Height above the terrain.
-    bool armed = false;              ///< Rules apply only while armed.
-    bool lightsOn = true;            ///< Vehicle lights.
-    double sunElevationDeg = 45.0;   ///< Apparent sun elevation at the vehicle.
-    double visibilityM = 1e9;        ///< Weather visibility.
+    double timeS = 0.0;             ///< Simulation time.
+    items::Vec3 position{0.0};      ///< Vehicle position (world).
+    double aglM = 0.0;              ///< Height above the terrain.
+    bool armed = false;             ///< Rules apply only while armed.
+    bool lightsOn = true;           ///< Vehicle lights.
+    double sunElevationDeg = 45.0;  ///< Apparent sun elevation at the vehicle.
+    double visibilityM = 1e9;       ///< Weather visibility.
 };
 
 /// @brief Tracks the flight rules of a mission (or of free mode).

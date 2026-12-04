@@ -42,16 +42,16 @@ enum class ObjectiveState {
 
 /// @brief Progress of one objective (HUD, Missions tab, debrief).
 struct ObjectiveStatus {
-    std::string id;                        ///< Objective id.
+    std::string id;                                     ///< Objective id.
     ObjectiveType type = ObjectiveType::ReachAltitude;  ///< Type.
-    std::string title;                     ///< Display text.
-    bool optional = false;                 ///< Optional (bonus).
-    ObjectiveState state = ObjectiveState::Locked;  ///< State.
-    double progress = 0.0;                 ///< 0–1.
-    std::optional<double> completedAtS;    ///< Mission time of completion.
-    std::optional<double> errorM;          ///< Position error, for precision objectives.
-    std::optional<double> maxErrorM;       ///< The error that scores zero precision.
-    std::string detail;                    ///< e.g. "gate 3 of 8", "hard landing: 1.4 m/s".
+    std::string title;                                  ///< Display text.
+    bool optional = false;                              ///< Optional (bonus).
+    ObjectiveState state = ObjectiveState::Locked;      ///< State.
+    double progress = 0.0;                              ///< 0–1.
+    std::optional<double> completedAtS;                 ///< Mission time of completion.
+    std::optional<double> errorM;     ///< Position error, for precision objectives.
+    std::optional<double> maxErrorM;  ///< The error that scores zero precision.
+    std::string detail;               ///< e.g. "gate 3 of 8", "hard landing: 1.4 m/s".
     /// Where to go next (the next gate, the pickup then the drop zone, home…), if anywhere:
     /// for guidance markers.
     std::optional<items::Vec3> targetPosition;
@@ -61,22 +61,22 @@ struct ObjectiveStatus {
 
 /// @brief Vehicle state of one tick (ground truth from the simulation).
 struct VehicleSample {
-    double timeS = 0.0;                     ///< Simulation time.
-    items::Vec3 position{0.0};              ///< Centre of mass, world frame.
-    items::Vec3 velocity{0.0};              ///< World frame.
-    double headingDeg = 0.0;                ///< True heading.
-    double aglM = 0.0;                      ///< Landing gear / wheels above the terrain.
-    bool armed = false;                     ///< Motors armed.
-    bool onGround = true;                   ///< Gear or wheels touching the ground.
-    bool crashed = false;                   ///< Destroyed.
-    double batteryPct = 100.0;              ///< State of charge, %.
-    bool lightsOn = true;                   ///< Vehicle lights.
+    double timeS = 0.0;                         ///< Simulation time.
+    items::Vec3 position{0.0};                  ///< Centre of mass, world frame.
+    items::Vec3 velocity{0.0};                  ///< World frame.
+    double headingDeg = 0.0;                    ///< True heading.
+    double aglM = 0.0;                          ///< Landing gear / wheels above the terrain.
+    bool armed = false;                         ///< Motors armed.
+    bool onGround = true;                       ///< Gear or wheels touching the ground.
+    bool crashed = false;                       ///< Destroyed.
+    double batteryPct = 100.0;                  ///< State of charge, %.
+    bool lightsOn = true;                       ///< Vehicle lights.
     items::Vec3 cameraForward{0.0, 0.0, -1.0};  ///< FPV camera axis (unit, world frame).
-    double sunElevationDeg = 45.0;          ///< Apparent sun elevation.
-    double visibilityM = 1e9;               ///< Weather visibility.
-    bool rolledOver = false;                ///< Ground: on its side or roof.
-    double stuckS = 0.0;                    ///< Ground: time without progress under power.
-    bool inWater = false;                   ///< In water.
+    double sunElevationDeg = 45.0;              ///< Apparent sun elevation.
+    double visibilityM = 1e9;                   ///< Weather visibility.
+    bool rolledOver = false;                    ///< Ground: on its side or roof.
+    double stuckS = 0.0;                        ///< Ground: time without progress under power.
+    bool inWater = false;                       ///< In water.
 };
 
 /// @brief Something that happened to the vehicle (from the simulation's events).

@@ -68,22 +68,22 @@ struct WorldSnapshot {
     double originAltitudeM = 0.0;         ///< AMSL altitude of world height 0.
     physics::Vec3 home{0.0};              ///< Take-off position.
     std::optional<LaunchPlatform> launchPlatform;  ///< Pad under the take-off position, if any.
-    int windLevel = 0;                    ///< Wind level 0–10.
-    double windFromDeg = 0.0;             ///< Current mean wind direction (from), degrees true.
-    double windMeanSpeedMs = 0.0;         ///< Level's mean speed at 10 m.
-    double windGustMs = 0.0;              ///< Level's gust peak.
-    double weatherTimeS = 0.0;            ///< Weather clock (restarts with the session).
-    weather::WeatherConditions weather;   ///< Weather now (FR-WX-02).
+    int windLevel = 0;                             ///< Wind level 0–10.
+    double windFromDeg = 0.0;            ///< Current mean wind direction (from), degrees true.
+    double windMeanSpeedMs = 0.0;        ///< Level's mean speed at 10 m.
+    double windGustMs = 0.0;             ///< Level's gust peak.
+    double weatherTimeS = 0.0;           ///< Weather clock (restarts with the session).
+    weather::WeatherConditions weather;  ///< Weather now (FR-WX-02).
     std::array<weather::Drift, weather::kMaxCloudLayers> cloudDrift{};  ///< Cloud motion.
-    weather::GroundCover groundCover;     ///< Wet ground and lying snow.
-    double visibilityM = 50'000.0;        ///< Visibility at the vehicle's height.
+    weather::GroundCover groundCover;         ///< Wet ground and lying snow.
+    double visibilityM = 50'000.0;            ///< Visibility at the vehicle's height.
     std::vector<std::string> activeFailures;  ///< Injected failures now (FR-PHY-15).
     ReplayStatus replay;                      ///< A replay being played (FR-X-06).
-    SessionStats stats;                   ///< Flight statistics.
-    double sunElevationDeg = 45.0;        ///< Apparent sun elevation at the origin.
+    SessionStats stats;                       ///< Flight statistics.
+    double sunElevationDeg = 45.0;            ///< Apparent sun elevation at the origin.
     /// Flight-rule warnings (the mission's, or free mode's, FR-MIS-06b/06d).
     std::vector<missions::RuleWarning> ruleWarnings;
-    MissionStatus mission;                ///< Mission being flown (mission.active).
+    MissionStatus mission;  ///< Mission being flown (mission.active).
     /// Wall-clock time of publication (the renderer extrapolates from it).
     std::chrono::steady_clock::time_point publishedAt{};
     std::uint64_t resetCount = 0;  ///< Incremented on every reset.

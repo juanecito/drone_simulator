@@ -54,13 +54,13 @@ using SurfaceQuery = std::function<GroundSample(const Vec3& point)>;
 
 /// @brief Environment at the vehicle for one tick (computed once per tick by the world).
 struct EnvironmentSample {
-    AirState air;                       ///< Air at the vehicle.
-    double qnhHpa = 1013.25;            ///< Altimeter setting.
-    double ambientC = 15.0;             ///< Air temperature, °C (battery cooling).
-    Vec3 wind{0.0};                     ///< Wind velocity, world frame.
+    AirState air;                          ///< Air at the vehicle.
+    double qnhHpa = 1013.25;               ///< Altimeter setting.
+    double ambientC = 15.0;                ///< Air temperature, °C (battery cooling).
+    Vec3 wind{0.0};                        ///< Wind velocity, world frame.
     weather::Precipitation precipitation;  ///< Rain or snow falling (FR-WX-06).
     weather::GroundCover groundCover;      ///< Wet ground and snow (FR-WX-07).
-    Vec3 groundPoint{0.0};              ///< Terrain point under the vehicle (x, height, z).
+    Vec3 groundPoint{0.0};                 ///< Terrain point under the vehicle (x, height, z).
     GroundSample ground;  ///< Surface under the vehicle (terrain or a deck; local plane).
     std::optional<double> waterLevelM;  ///< World height of the water surface, if any.
     /// Terrain lookup for contacts away from the centre (the wheels of ground drones); null

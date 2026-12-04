@@ -208,11 +208,12 @@ void MainWindow::createPanel() {
                 }
                 connect(missionsPanel_, &MissionsPanel::missionSelected, this,
                         [this](const std::string& key) {
-                            settings_->writeJson(settings_keys::kLastMission,
-                                                 QJsonDocument(QJsonArray{QString::fromStdString(key)})
-                                                     .toJson(QJsonDocument::Compact)
-                                                     .mid(1)
-                                                     .chopped(1));
+                            settings_->writeJson(
+                                settings_keys::kLastMission,
+                                QJsonDocument(QJsonArray{QString::fromStdString(key)})
+                                    .toJson(QJsonDocument::Compact)
+                                    .mid(1)
+                                    .chopped(1));
                         });
             }
             tabs_->addTab(missionsPanel_, tr(tab.title));
@@ -333,9 +334,8 @@ void MainWindow::createMenus() {
         panelDock_->show();
         tabs_->setCurrentIndex(0);  // Missions tab.
     });
-    startMissionAction_ = missionsMenu->addAction(tr("S&tart Mission…"), this, [this] {
-        startMission(missionsPanel_->selectedMission());
-    });
+    startMissionAction_ = missionsMenu->addAction(
+        tr("S&tart Mission…"), this, [this] { startMission(missionsPanel_->selectedMission()); });
     retryMissionAction_ = missionsMenu->addAction(tr("Re&try Mission"), this, [this] {
         closeDebrief();
         simulation_->retryMission();
@@ -563,12 +563,13 @@ common::Result<void> MainWindow::launchMission(const std::string& key, const QSt
         return common::makeError("the mission is not available");
     }
     const missions::MissionDefinition& mission = *missions_->entry(*row).load.definition;
-    auto profile = profileKey.isEmpty()
-                       ? missionProfile(mission,
-                                        [this](const std::string& k) {
-                                            return simulation_->profileFor(QString::fromStdString(k));
-                                        })
-                       : simulation_->profileFor(profileKey);
+    auto profile =
+        profileKey.isEmpty()
+            ? missionProfile(mission,
+                             [this](const std::string& k) {
+                                 return simulation_->profileFor(QString::fromStdString(k));
+                             })
+            : simulation_->profileFor(profileKey);
     if (!profile) {
         return std::unexpected(profile.error());
     }
@@ -795,10 +796,10 @@ void MainWindow::chooseImport(bool folder) {
 void MainWindow::importMission(const QString& source) {
     auto imported = missions_->importMission(source.toStdString());
     if (!imported && imported.error().message.ends_with("already exists")) {
-        const auto answer = QMessageBox::question(
-            this, tr("Import Mission"),
-            tr("%1\n\nReplace the mission in your folder?")
-                .arg(QString::fromStdString(imported.error().message)));
+        const auto answer =
+            QMessageBox::question(this, tr("Import Mission"),
+                                  tr("%1\n\nReplace the mission in your folder?")
+                                      .arg(QString::fromStdString(imported.error().message)));
         if (answer != QMessageBox::Yes) {
             return;
         }
@@ -859,10 +860,9 @@ void MainWindow::updateMissionActions() {
         case missions::MissionState::Aborted: text = tr("aborted"); break;
         case missions::MissionState::Debrief: text = tr("debrief"); break;
     }
-    missionLabel_->setText(tr("Mission: %1 — %2")
-                               .arg(mission != nullptr ? QString::fromStdString(mission->title)
-                                                       : QString(),
-                                    text));
+    missionLabel_->setText(
+        tr("Mission: %1 — %2")
+            .arg(mission != nullptr ? QString::fromStdString(mission->title) : QString(), text));
 }
 
 }  // namespace ds::app

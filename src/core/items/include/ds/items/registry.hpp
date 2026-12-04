@@ -34,8 +34,8 @@ struct ItemChange {
 
 /// @brief Nearest hit of a ray.
 struct RayHit {
-    ItemId id;              ///< Item hit.
-    double distanceM = 0.0; ///< Distance along the ray.
+    ItemId id;               ///< Item hit.
+    double distanceM = 0.0;  ///< Distance along the ray.
 };
 
 /// @brief Terrain height at world (x, z), relative to the terrain origin.

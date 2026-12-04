@@ -803,19 +803,16 @@ common::Result<void> Renderer::loadResources(const RendererResources& resources)
     impl->skyViewTex = gl::createTexture2D(GL_RGBA32F, kSkyViewW, kSkyViewH);
     glTextureParameteri(impl->skyViewTex.id(), GL_TEXTURE_WRAP_S, GL_REPEAT);  // Azimuth wraps.
 
-    log::info("OpenGL Objects: "
-                " shadowUbo {} "
-                " lightUbo {} "
-                " weatherUbo {} "
-                " transmittanceTex {} "
-                " multiScatterTex {} "
-                " skyViewTex {} ",
-                impl->shadowUbo.id(),
-                impl->lightUbo.id(),
-                impl->weatherUbo.id(),
-                impl->transmittanceTex.id(),
-                impl->multiScatterTex.id(),
-                impl->skyViewTex.id());
+    log::info(
+        "OpenGL Objects: "
+        " shadowUbo {} "
+        " lightUbo {} "
+        " weatherUbo {} "
+        " transmittanceTex {} "
+        " multiScatterTex {} "
+        " skyViewTex {} ",
+        impl->shadowUbo.id(), impl->lightUbo.id(), impl->weatherUbo.id(),
+        impl->transmittanceTex.id(), impl->multiScatterTex.id(), impl->skyViewTex.id());
 
     // Moon albedo: sRGB luma → linear, normalised to a mean of 1.
     std::vector<float> albedo{1.0F};
@@ -888,12 +885,14 @@ ExposureReadout Renderer::readExposure() const {
     glCopyNamedBufferSubData(r.exposureSsbo.id(), r.exposureReadback.id(), 0, 0,
                              sizeof(ExposureHeader));
     GLsync fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-    constexpr GLuint64 kTimeoutNs = 100'000'000; // 100 milliseconds
+    constexpr GLuint64 kTimeoutNs = 100'000'000;  // 100 milliseconds
     const GLenum waited = glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, kTimeoutNs);
     glDeleteSync(fence);
     if (waited == GL_TIMEOUT_EXPIRED || waited == GL_WAIT_FAILED) {
-        if (waited == GL_TIMEOUT_EXPIRED) log::warn("Exposure copy failed GL_TIMEOUT_EXPIRED");
-        if (waited == GL_WAIT_FAILED) log::error("Exposure copy failed GL_WAIT_FAILED");
+        if (waited == GL_TIMEOUT_EXPIRED)
+            log::warn("Exposure copy failed GL_TIMEOUT_EXPIRED");
+        if (waited == GL_WAIT_FAILED)
+            log::error("Exposure copy failed GL_WAIT_FAILED");
         return {};
     }
     std::memcpy(&header, r.exposureMapped, sizeof(header));
@@ -959,7 +958,8 @@ void Renderer::renderOverlay(const FrameTarget& target, const Overlay& overlay) 
             glStencilMask(0x00);
             glStencilFunc(GL_ALWAYS, 0, 0xFF);
             glProgramUniform1i(program, 2, 1);
-            glProgramUniform2f(program, 3, static_cast<float>(static_cast<double>(c.distanceScale) * ratio),
+            glProgramUniform2f(program, 3,
+                               static_cast<float>(static_cast<double>(c.distanceScale) * ratio),
                                static_cast<float>(static_cast<double>(c.distanceOffset) * ratio));
         }
         if (c.clip) {
@@ -979,9 +979,8 @@ void Renderer::renderOverlay(const FrameTarget& target, const Overlay& overlay) 
     glStencilMask(0xFF);
     glDisable(GL_STENCIL_TEST);
     if (t.samples > 0) {
-        glBlitNamedFramebuffer(t.fbo.id(), t.resolveFbo.id(), 0, 0, target.width, target.height,
-                               0, 0, target.width, target.height, GL_COLOR_BUFFER_BIT,
-                               GL_NEAREST);
+        glBlitNamedFramebuffer(t.fbo.id(), t.resolveFbo.id(), 0, 0, target.width, target.height, 0,
+                               0, target.width, target.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     }
 
     // --- Over the target -------------------------------------------------------------------
@@ -1057,9 +1056,7 @@ void Renderer::renderInset(const FrameTarget& target, const ViewRect& rect,
     renderView(target, {.x = x0, .y = y0, .width = x1 - x0, .height = y1 - y0}, input, false);
 }
 
-void Renderer::renderLocalSpotLights(const FrameInput& input, const Camera& camera,
-                                    bool mainView)
-{
+void Renderer::renderLocalSpotLights(const FrameInput& input, const Camera& camera, bool mainView) {
     Impl& r = *impl_;
     LightUniforms lu{};
     const std::size_t count = std::min(input.lights.size(), kMaxSpotLights);
@@ -1080,8 +1077,7 @@ void Renderer::renderLocalSpotLights(const FrameInput& input, const Camera& came
     glBindBufferBase(GL_UNIFORM_BUFFER, 3, r.lightUbo.id());
 }
 
-void Renderer::renderWeather(const FrameInput& input, const Camera& camera)
-{
+void Renderer::renderWeather(const FrameInput& input, const Camera& camera) {
     Impl& r = *impl_;
     const WeatherUniforms wu =
         weatherUniforms(input.weather, camera.position, input.cameraVelocity);
@@ -1089,8 +1085,7 @@ void Renderer::renderWeather(const FrameInput& input, const Camera& camera)
     glBindBufferBase(GL_UNIFORM_BUFFER, 4, r.weatherUbo.id());
 }
 
-void Renderer::renderAtmosphere(const FrameInput& input)
-{
+void Renderer::renderAtmosphere(const FrameInput& input) {
     Impl& r = *impl_;
     r.updateAtmosphere(input.weather.aerosolVisibilityM, stats_);
     glBindTextureUnit(0, r.transmittanceTex.id());
@@ -1345,9 +1340,9 @@ void Renderer::renderView(const FrameTarget& target, const ViewRect& view, const
         order.reserve(visible.size());
         for (std::size_t i = 0; i < visible.size(); ++i) {
             const double half = 0.5 * visible[i]->spacingM * side;
-            order.emplace_back(std::hypot(visible[i]->originX + half - cam.x,
-                                          visible[i]->originZ + half - cam.z),
-                               i);
+            order.emplace_back(
+                std::hypot(visible[i]->originX + half - cam.x, visible[i]->originZ + half - cam.z),
+                i);
         }
         std::ranges::sort(order);
         {

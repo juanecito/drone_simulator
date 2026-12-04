@@ -146,13 +146,14 @@ common::Result<fs::path> importMission(const fs::path& source, const fs::path& u
     }
     fs::create_directories(userDir, ec);
     if (ec) {
-        return common::makeError(std::format("cannot create {}: {}", userDir.string(), ec.message()));
+        return common::makeError(
+            std::format("cannot create {}: {}", userDir.string(), ec.message()));
     }
     if (fs::is_regular_file(status)) {
         if (!isMissionFile(source)) {
-            return common::makeError(std::format(
-                "{} is not a mission file (a .json file with \"schemaVersion\")",
-                source.filename().string()));
+            return common::makeError(
+                std::format("{} is not a mission file (a .json file with \"schemaVersion\")",
+                            source.filename().string()));
         }
         const fs::path target = userDir / source.filename();
         if (fs::exists(target, ec) && !overwrite) {
@@ -160,7 +161,8 @@ common::Result<fs::path> importMission(const fs::path& source, const fs::path& u
         }
         fs::copy_file(source, target, fs::copy_options::overwrite_existing, ec);
         if (ec) {
-            return common::makeError(std::format("cannot copy {}: {}", source.string(), ec.message()));
+            return common::makeError(
+                std::format("cannot copy {}: {}", source.string(), ec.message()));
         }
         return target;
     }
@@ -169,9 +171,10 @@ common::Result<fs::path> importMission(const fs::path& source, const fs::path& u
     }
     const auto files = missionFilesIn(source);
     if (files.size() != 1) {
-        return common::makeError(std::format("a mission folder must contain exactly one "
-                                             "mission file ({} found)",
-                                             files.size()));
+        return common::makeError(
+            std::format("a mission folder must contain exactly one "
+                        "mission file ({} found)",
+                        files.size()));
     }
     const fs::path target = userDir / source.filename();
     if (fs::exists(target, ec)) {

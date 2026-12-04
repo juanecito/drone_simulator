@@ -68,7 +68,8 @@ private:
 /// @brief Rich-text description of a mission for the details pane: briefing, objectives,
 /// conditions (terrain, time, weather, vehicle), rules, star thresholds, progress, and the
 /// errors of an invalid file.
-[[nodiscard]] QString missionDetailsHtml(const MissionRow& row, const missions::CatalogEntry& entry);
+[[nodiscard]] QString missionDetailsHtml(const MissionRow& row,
+                                         const missions::CatalogEntry& entry);
 
 /// @brief "★★☆" for 2 of 3 stars, "—" for none.
 [[nodiscard]] QString starsText(int stars);

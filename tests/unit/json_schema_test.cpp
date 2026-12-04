@@ -46,7 +46,8 @@ TEST(JsonSchema, TypesNumbersAndStrings) {
         "c": {"const": 3},
         "o": {"type": ["string", "null"]}}})");
     EXPECT_TRUE(s.validate(Json::parse(R"({"n": 3, "x": 1.5, "s": "ab", "e": "a", "c": 3,
-                                          "o": null})")).empty());
+                                          "o": null})"))
+                    .empty());
     EXPECT_EQ(firstIssue(s, R"({"n": 2.5})"), "/n must be of type integer (got number)");
     EXPECT_TRUE(s.validate(Json::parse(R"({"n": 2.0})")).empty());  // Integral float.
     EXPECT_EQ(firstIssue(s, R"({"n": 9})"), "/n must be ≤ 5 (got 9)");
@@ -85,7 +86,8 @@ TEST(JsonSchema, ReferencesAndConditionals) {
         "type": "array", "items": {"type": "object", "required": ["kind"],
             "allOf": [{"if": {"properties": {"kind": {"const": "a"}}}, "then": {"$ref": "#/$defs/a"}},
                       {"if": {"properties": {"kind": {"const": "b"}}}, "then": {"$ref": "#/$defs/b"}}]}})");
-    EXPECT_TRUE(s.validate(Json::parse(R"([{"kind": "a", "r": 1}, {"kind": "b", "w": 2}])")).empty());
+    EXPECT_TRUE(
+        s.validate(Json::parse(R"([{"kind": "a", "r": 1}, {"kind": "b", "w": 2}])")).empty());
     EXPECT_EQ(firstIssue(s, R"([{"kind": "a", "w": 1}])"), "/0 missing required property \"r\"");
     EXPECT_EQ(firstIssue(s, R"([{"kind": "b", "w": 1, "r": 2}])"), "/0/r unknown property \"r\"");
 }
@@ -105,7 +107,8 @@ TEST(JsonSchema, LimitsTheNumberOfIssues) {
 }
 
 TEST(JsonSchema, MissionSchemaCompiles) {
-    auto schema = JsonSchema::load(std::string(DS_TEST_ASSETS_DIR) + "/missions/mission.schema.json");
+    auto schema =
+        JsonSchema::load(std::string(DS_TEST_ASSETS_DIR) + "/missions/mission.schema.json");
     ASSERT_TRUE(schema.has_value()) << schema.error().message;
     EXPECT_EQ(schema->document()["$schema"], "https://json-schema.org/draft/2020-12/schema");
 }

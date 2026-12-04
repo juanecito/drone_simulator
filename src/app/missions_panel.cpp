@@ -132,7 +132,8 @@ QString starsText(int stars) {
     if (stars <= 0) {
         return QStringLiteral("—");
     }
-    return QString(std::min(stars, 3), QChar(0x2605)) + QString(3 - std::min(stars, 3), QChar(0x2606));
+    return QString(std::min(stars, 3), QChar(0x2605)) +
+           QString(3 - std::min(stars, 3), QChar(0x2606));
 }
 
 QString durationText(double seconds) {
@@ -150,20 +151,23 @@ QString missionDetailsHtml(const MissionRow& row, const missions::CatalogEntry& 
         for (const missions::MissionIssue& e : entry.load.errors) {
             errors << html(e.text());
         }
-        out += QStringLiteral("<p><b>%1</b></p>").arg(tr("This mission file has errors and cannot be flown:"));
+        out += QStringLiteral("<p><b>%1</b></p>")
+                   .arg(tr("This mission file has errors and cannot be flown:"));
         out += list(errors);
         out += QStringLiteral("<p><small>%1</small></p>").arg(file);
         return out;
     }
     const missions::MissionDefinition& m = *entry.load.definition;
-    out += QStringLiteral("<p><i>%1 · %2 · %3 %4</i></p>")
-               .arg(row.ground ? tr("Ground vehicle") : tr("Aerial"),
-                    row.builtIn ? tr("Built-in mission") : tr("Your mission"), tr("difficulty"),
-                    QString(m.difficulty, QChar(0x25CF)) + QString(5 - m.difficulty, QChar(0x25CB)));
+    out +=
+        QStringLiteral("<p><i>%1 · %2 · %3 %4</i></p>")
+            .arg(row.ground ? tr("Ground vehicle") : tr("Aerial"),
+                 row.builtIn ? tr("Built-in mission") : tr("Your mission"), tr("difficulty"),
+                 QString(m.difficulty, QChar(0x25CF)) + QString(5 - m.difficulty, QChar(0x25CB)));
     if (row.status == MissionStatus::Locked) {
         out += QStringLiteral("<p><b>%1</b></p>")
-                   .arg(row.statusDetail.empty() ? tr("Locked.")
-                                                 : tr("Locked: needs %1.").arg(html(row.statusDetail)));
+                   .arg(row.statusDetail.empty()
+                            ? tr("Locked.")
+                            : tr("Locked: needs %1.").arg(html(row.statusDetail)));
     } else if (row.status == MissionStatus::Unavailable) {
         QStringList reasons;
         for (const std::string& r : entry.load.unavailable) {
@@ -182,7 +186,8 @@ QString missionDetailsHtml(const MissionRow& row, const missions::CatalogEntry& 
     for (const missions::ObjectiveSpec& o : m.objectives) {
         QString text = html(missions::objectiveTitle(m, o));
         if (o.optional) {
-            text += QStringLiteral(" <i>%1</i>").arg(tr("(optional, +%1 points)").arg(number(o.bonus)));
+            text +=
+                QStringLiteral(" <i>%1</i>").arg(tr("(optional, +%1 points)").arg(number(o.bonus)));
         }
         objectives << text;
     }
@@ -190,8 +195,7 @@ QString missionDetailsHtml(const MissionRow& row, const missions::CatalogEntry& 
                .arg(tr("Objectives"), m.objectiveOrder == missions::ObjectiveOrder::Sequential
                                           ? QStringLiteral(" (%1)").arg(tr("in order"))
                                           : QString());
-    out += list(objectives,
-                m.objectiveOrder == missions::ObjectiveOrder::Sequential ? "ol" : "ul");
+    out += list(objectives, m.objectiveOrder == missions::ObjectiveOrder::Sequential ? "ol" : "ul");
 
     QStringList conditions;
     conditions << tr("Terrain: %1").arg(terrainText(m.terrain));
@@ -206,9 +210,10 @@ QString missionDetailsHtml(const MissionRow& row, const missions::CatalogEntry& 
 
     QStringList rules;
     if (!row.ground) {
-        rules << (m.rules.maxAltitudeAglM
-                      ? tr("Height limit %1 m above the ground").arg(number(*m.rules.maxAltitudeAglM))
-                      : tr("No height limit"));
+        rules
+            << (m.rules.maxAltitudeAglM
+                    ? tr("Height limit %1 m above the ground").arg(number(*m.rules.maxAltitudeAglM))
+                    : tr("No height limit"));
     }
     if (m.rules.vlos.enabled) {
         rules << tr("Keep it in sight: at most %1 m away, hidden for at most %2 s")
@@ -230,13 +235,15 @@ QString missionDetailsHtml(const MissionRow& row, const missions::CatalogEntry& 
 
     QStringList stars{tr("★ Complete the mission")};
     for (std::size_t i = 0; i < m.scoring.stars.size() && i < 2; ++i) {
-        stars << QStringLiteral("%1 %2").arg(starsText(static_cast<int>(i) + 2).remove(QChar(0x2606)),
-                                             starCondition(m.scoring.stars[i]));
+        stars << QStringLiteral("%1 %2").arg(
+            starsText(static_cast<int>(i) + 2).remove(QChar(0x2606)),
+            starCondition(m.scoring.stars[i]));
     }
     out += QStringLiteral("<p><b>%1</b></p>").arg(tr("Stars")) + list(stars);
 
     if (row.attempts > 0) {
-        QString progress = row.attempts == 1 ? tr("1 attempt") : tr("%1 attempts").arg(row.attempts);
+        QString progress =
+            row.attempts == 1 ? tr("1 attempt") : tr("%1 attempts").arg(row.attempts);
         progress += tr(", best %1").arg(starsText(row.bestStars));
         if (row.bestTimeS) {
             progress += tr(", fastest %1").arg(durationText(*row.bestTimeS));
@@ -351,7 +358,8 @@ void MissionsPanel::rebuild() {
     if (!missions_->loadError().isEmpty()) {
         summary_->setText(tr("Missions cannot be loaded: %1").arg(missions_->loadError()));
     } else {
-        const auto playable = std::ranges::count(rows, MissionStatus::Available, &MissionRow::status);
+        const auto playable =
+            std::ranges::count(rows, MissionStatus::Available, &MissionRow::status);
         const auto invalid = std::ranges::count(rows, MissionStatus::Invalid, &MissionRow::status);
         QString text = rows.size() == 1 ? tr("1 mission") : tr("%1 missions").arg(rows.size());
         text += tr(", %1 available").arg(playable);

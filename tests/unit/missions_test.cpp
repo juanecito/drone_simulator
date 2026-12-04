@@ -69,7 +69,8 @@ std::string errorsOf(const Json& json) {
 
 TEST(MissionLoader, SpecificationExamplesAreValid) {
     const auto ctx = context();
-    for (const char* name : {"precision-landing-01.mission.json", "rover-delivery-01.mission.json"}) {
+    for (const char* name :
+         {"precision-landing-01.mission.json", "rover-delivery-01.mission.json"}) {
         const auto r = loadMissionFile(kFixtures / name, ctx);
         EXPECT_TRUE(r.valid()) << r.report();
         EXPECT_TRUE(r.warnings.empty()) << r.report();
@@ -191,8 +192,8 @@ TEST(MissionLoader, PlacementAndReachability) {
     const auto d = definition(m);  // …and appears in the briefing's special rules.
     EXPECT_EQ(d.rules.specialRules.front(), "No height limit (the 120 m AGL rule is lifted)");
     m = fixture("precision-landing-01.mission.json");
-    m["items"].push_back({{"type", "noFlyZone"}, {"id", "nfz"}, {"geo", {46.5098, 7.9795, 0}},
-                          {"radiusM", 50}});
+    m["items"].push_back(
+        {{"type", "noFlyZone"}, {"id", "nfz"}, {"geo", {46.5098, 7.9795, 0}}, {"radiusM", 50}});
     EXPECT_NE(errorsOf(m).find("contains the spawn point"), std::string::npos);
     m = fixture("rover-delivery-01.mission.json");
     m["terrain"].erase("extent");
@@ -287,7 +288,8 @@ struct Pilot {
         wait(1.5);
     }
     [[nodiscard]] bool running() const {
-        return runner.state() == MissionState::InProgress || runner.state() == MissionState::PreFlight;
+        return runner.state() == MissionState::InProgress ||
+               runner.state() == MissionState::PreFlight;
     }
     void arm() {
         s.armed = true;
@@ -319,8 +321,8 @@ TEST(MissionRunner, PrecisionLandingSucceedsWithThreeStars) {
     auto runner = makeRunner(definition(fixture("precision-landing-01.mission.json")));
     const Vec3 pad = runner->items().find("pad")->transform.position;
     EXPECT_NEAR(pad.y, 2.0, 1e-9);  // AGL 2 m on flat ground.
-    EXPECT_GT(pad.x, 50.0);          // East of the origin…
-    EXPECT_LT(pad.z, -200.0);        // …and north of it.
+    EXPECT_GT(pad.x, 50.0);         // East of the origin…
+    EXPECT_LT(pad.z, -200.0);       // …and north of it.
     Pilot p = startFlight(*runner);
     EXPECT_EQ(runner->objectives()[0].state, ObjectiveState::Active);
     EXPECT_EQ(runner->objectives()[1].state, ObjectiveState::Locked);
@@ -388,7 +390,7 @@ TEST(MissionRunner, VisualLineOfSight) {
     Pilot p = startFlight(*runner);
     const Vec3 home = p.s.position;
     p.moveTo(home + Vec3(-70, 20, 0), 10.0);  // Hidden for the last ~1.1 s…
-    p.wait(3.0);  // …and 3 s more: ~4.3 s is allowed (maxHiddenS 5).
+    p.wait(3.0);                              // …and 3 s more: ~4.3 s is allowed (maxHiddenS 5).
     EXPECT_EQ(runner->state(), MissionState::InProgress);
     ASSERT_FALSE(runner->warnings().empty());
     EXPECT_EQ(runner->warnings()[0].rule, FlightRule::VlosHidden);
@@ -429,8 +431,8 @@ TEST(MissionRunner, CrashTimeLimitAndFailureInjection) {
     p.moveTo(p.s.position + Vec3(0, 20, 0), 5.0);
     p.wait(90.0);
     const auto events = runner->takeEvents();
-    const auto injected = std::ranges::find(events, MissionEvent::Kind::FailureInjected,
-                                            &MissionEvent::kind);
+    const auto injected =
+        std::ranges::find(events, MissionEvent::Kind::FailureInjected, &MissionEvent::kind);
     ASSERT_NE(injected, events.end());
     EXPECT_EQ(injected->text, "gpsDrift");
     EXPECT_EQ(injected->params["magnitudeM"], 3);
@@ -465,7 +467,9 @@ Json gateMission(bool strict) {
         {"type": "gate", "id": "g2", "local": [50, 5, -50]}])");
     m["spawn"] = {{"local", {0, 0, 0}}};
     m["objectives"] = Json::array();
-    m["objectives"].push_back({{"id", "course"}, {"type", "gateCourse"}, {"gates", {"g1", "g2"}},
+    m["objectives"].push_back({{"id", "course"},
+                               {"type", "gateCourse"},
+                               {"gates", {"g1", "g2"}},
                                {"strictOrder", strict}});
     m["failures"] = Json::array();
     m["scoring"] = Json::object();
@@ -521,7 +525,7 @@ TEST(MissionRunner, GroundDeliveryAndParking) {
     onGround(bay + Vec3(0.2, 0, 0), 60.0);
     p.s.headingDeg = 30.0;  // Outside the 10° tolerance of the bay (45°).
     p.wait(2.5);
-    EXPECT_DOUBLE_EQ(runner->payloadKg(), 0.0);  // Unloaded…
+    EXPECT_DOUBLE_EQ(runner->payloadKg(), 0.0);            // Unloaded…
     EXPECT_EQ(runner->state(), MissionState::InProgress);  // …but not parked yet.
     p.s.headingDeg = 50.0;
     p.wait(1.5);
@@ -641,9 +645,8 @@ TEST(MissionCatalog, ScanFindsFilesFoldersAndDuplicates) {
     EXPECT_EQ(entries[0].origin, MissionOrigin::BuiltIn);
     EXPECT_TRUE(entries[0].load.valid());
     const auto byKey = [&](const std::string& file) {
-        return *std::ranges::find_if(entries, [&](const CatalogEntry& e) {
-            return e.load.file.filename() == file;
-        });
+        return *std::ranges::find_if(
+            entries, [&](const CatalogEntry& e) { return e.load.file.filename() == file; });
     };
     EXPECT_FALSE(byKey("broken.mission.json").load.valid());
     EXPECT_EQ(byKey("broken.mission.json").key, "broken");
@@ -665,7 +668,8 @@ TEST(MissionCatalog, AnyJsonMissionIsFound) {
     std::ofstream(user.path / ".landing.json.swp.json") << R"({"schemaVersion": 1})";
     std::ofstream(user.path / "readme.txt") << R"({"schemaVersion": 1})";
     fs::create_directories(user.path / "valley");
-    fs::copy_file(kFixtures / "rover-delivery-01.mission.json", user.path / "valley" / "valley.json");
+    fs::copy_file(kFixtures / "rover-delivery-01.mission.json",
+                  user.path / "valley" / "valley.json");
     std::ofstream(user.path / "valley" / "metadata.json") << R"({"author": "me"})";
 
     std::vector<std::string> names;
@@ -781,10 +785,8 @@ TEST(MissionCatalog, InstallDefaultMissions) {
 
 TEST(MissionCatalog, CampaignUnlocks) {
     const std::vector<CampaignMission> missions{
-        {"b1", "basics", 1, std::nullopt},
-        {"b2", "basics", 2, std::nullopt},
-        {"b3", "basics", 3, std::nullopt},
-        {"a1", "advanced", 1, UnlockSpec{{"b3"}, 2}},
+        {"b1", "basics", 1, std::nullopt}, {"b2", "basics", 2, std::nullopt},
+        {"b3", "basics", 3, std::nullopt}, {"a1", "advanced", 1, UnlockSpec{{"b3"}, 2}},
         {"free", "", 0, std::nullopt},
     };
     auto open = unlockedMissions(missions, {});

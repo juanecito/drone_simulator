@@ -9,11 +9,11 @@
 #include <string_view>
 #include <vector>
 
+#include "ds/common/json.hpp"
+
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
-
-#include "ds/common/json.hpp"
 
 /// @file
 /// @brief World items other than terrain (FR-ITM-02, FR-ITM-03): types, identifiers, shapes
@@ -149,13 +149,13 @@ struct Shape {
         Prism,     ///< Vertical prism: `polygon` (x, z offsets), from `bottomM` to `topM`.
         Gate,      ///< Rectangular opening `halfExtentsM.x` × `halfExtentsM.y` in the x–y plane.
     };
-    Kind kind = Kind::Point;      ///< Kind.
-    double radiusM = 0.0;         ///< Sphere / cylinder radius.
-    Vec3 halfExtentsM{0.0};       ///< Box half sizes; gate half width/height.
-    Vec3 offsetM{0.0};            ///< Centre of a sphere or box relative to the origin.
-    double bottomM = 0.0;         ///< Cylinder / prism bottom (−∞ allowed).
-    double topM = 0.0;            ///< Cylinder / prism top (+∞ allowed).
-    std::vector<Vec2> polygon;    ///< Prism outline (x, z), at least 3 vertices.
+    Kind kind = Kind::Point;    ///< Kind.
+    double radiusM = 0.0;       ///< Sphere / cylinder radius.
+    Vec3 halfExtentsM{0.0};     ///< Box half sizes; gate half width/height.
+    Vec3 offsetM{0.0};          ///< Centre of a sphere or box relative to the origin.
+    double bottomM = 0.0;       ///< Cylinder / prism bottom (−∞ allowed).
+    double topM = 0.0;          ///< Cylinder / prism top (+∞ allowed).
+    std::vector<Vec2> polygon;  ///< Prism outline (x, z), at least 3 vertices.
     /// @brief Solid parts of a compound obstacle. When not empty they, not the shape, stop
     /// vehicles; the shape is then their bounding volume.
     std::vector<SolidPart> parts;
@@ -188,9 +188,9 @@ struct Shape {
 
 /// @brief Position, rotation and scale.
 struct Transform {
-    Vec3 position{0.0};                      ///< World position.
-    Quat rotation{1.0, 0.0, 0.0, 0.0};       ///< Local → world rotation.
-    Vec3 scale{1.0};                         ///< Per-axis scale (> 0).
+    Vec3 position{0.0};                 ///< World position.
+    Quat rotation{1.0, 0.0, 0.0, 0.0};  ///< Local → world rotation.
+    Vec3 scale{1.0};                    ///< Per-axis scale (> 0).
 
     /// @brief World → local.
     [[nodiscard]] Vec3 toLocal(const Vec3& world) const noexcept;
@@ -213,18 +213,18 @@ struct GeoPoint {
 
 /// @brief One world item (FR-ITM-03).
 struct Item {
-    ItemId id;                            ///< Assigned by the registry.
-    ItemType type = ItemType::Obstacle;   ///< Type.
-    std::string key;                      ///< Mission id ("pad"); unique when not empty.
-    std::string name;                     ///< Display name.
-    Transform transform;                  ///< Placement.
+    ItemId id;                                   ///< Assigned by the registry.
+    ItemType type = ItemType::Obstacle;          ///< Type.
+    std::string key;                             ///< Mission id ("pad"); unique when not empty.
+    std::string name;                            ///< Display name.
+    Transform transform;                         ///< Placement.
     AltitudeRef altitudeRef = AltitudeRef::Agl;  ///< How `altitudeM` is measured.
-    double altitudeM = 0.0;               ///< Height of the origin above the reference.
-    std::optional<GeoPoint> geo;          ///< Authored geographic position, if any.
-    Shape shape;                          ///< Collision / containment shape.
-    bool enabled = true;                  ///< Takes part in triggers and queries.
-    bool visible = true;                  ///< Drawn.
-    bool solid = false;                   ///< Blocks movement and lines of sight.
+    double altitudeM = 0.0;                      ///< Height of the origin above the reference.
+    std::optional<GeoPoint> geo;                 ///< Authored geographic position, if any.
+    Shape shape;                                 ///< Collision / containment shape.
+    bool enabled = true;                         ///< Takes part in triggers and queries.
+    bool visible = true;                         ///< Drawn.
+    bool solid = false;                          ///< Blocks movement and lines of sight.
     common::Json properties = common::Json::object();  ///< Type-specific properties.
 
     /// @brief True if the world point @p p is inside the shape.
