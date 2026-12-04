@@ -1,9 +1,11 @@
 drone-simulator (0.5.0-1) unstable; urgency=medium
 
   * Fix and Improve
-    - Fix bug: OpenGL context Qt <> NOQt - Add advanceSimulation, only modify parameters of visualization between frames for PaintGL
+    - Fix bug: OpenGL context Qt <> NOQt - Add advanceSimulation,
+    only modify parameters of visualization between frames for PaintGL
     - Refactor Renderer: split in small functions
-    - Add new screenshot of drone simulator with terrain generated with orthophoto and lidar data
+    - Add new screenshot of drone simulator with terrain generated with
+    orthophoto and lidar data
     - Terrain tab: configurable finest mesh spacing (0.25 to 4 m)
     - Terrain tab: interpolation, spike removal and smoothing of elevation
     - Providers: OpenStreetMap map and the French Géoplateforme (cartes.gouv.fr)
@@ -61,7 +63,8 @@ drone-simulator (0.5.0-1) unstable; urgency=medium
     - Step 1: core items, mission loader/validator, runner, scoring and storage
 
   * Milestone M4 (1)
-0b47a59 M4 step 1: core/net, OpenTopography preset, quota, cache and terrain-file plumbing
+    - M4 step 1: core/net, OpenTopography preset, quota,
+      cache and terrain-file plumbing
 
   * Milestone M3
 

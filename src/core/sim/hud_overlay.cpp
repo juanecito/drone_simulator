@@ -76,14 +76,14 @@ void outlinedShape(Overlay& o, std::span<const glm::dvec2> points, Rgba8 fill, d
     o.strokePolyline(points, true, penWidth, pen);
 }
 
-// Text (through segmentText()) with a dark outline, anchored by @p align at @p anchor (top of
+// Text with a dark outline, anchored by @p align at @p anchor (top of
 // the line).
 void outlinedText(Overlay& o, const HudTypeface& face, double px, glm::dvec2 anchor,
                   std::string_view text, Rgba8 color, TextAlign align) {
-    o.text(anchor, segmentText(face, text), textStyle(face, px, color), align);
+    o.text(anchor, text, textStyle(face, px, color), align);
 }
 
-// Left-aligned lines (already through segmentText()) from @p at on a plate that encloses
+// Left-aligned lines from @p at on a plate that encloses
 // every glyph with its outline (sized from the glyphs, not from font metrics); returns the
 // plate.
 Rect textPanel(Overlay& o, const HudTypeface& face, double px, glm::dvec2 at,
@@ -232,7 +232,7 @@ double missionPanel(Overlay& o, const HudTypeface& face, double px, glm::dvec2 a
     std::vector<std::pair<std::string, Rgba8>> lines;
     lines.reserve(2 + m.objectives.size() + m.notes.size());
     const auto add = [&](const std::string& text, Rgba8 color) {
-        lines.emplace_back(o.elide(segmentText(face, text), px, maxWidth), color);
+        lines.emplace_back(o.elide(text, px, maxWidth), color);
     };
     add(m.title, colorFor(HudLevel::Normal));
     // The state line uses the timer's colour when it is not normal, else the state's.
@@ -311,13 +311,9 @@ common::Result<HudFonts> loadHudFonts(const std::filesystem::path& fontsDirector
         std::filesystem::path file;
         HudTypeface face;
     };
-    const std::array<Candidate, 6> candidates{
+    const std::array<Candidate, 5> candidates{
         // B612, designed for cockpit displays: plain text, a lighter outline.
         Candidate{fontsDirectory / "B612-Regular.ttf", {.lineFactor = 1.15, .outline = 2.5}},
-        // DSEG14 Classic: its segment digits fill the whole cell, so a tenth smaller and more
-        // leading.
-        Candidate{fontsDirectory / "DSEG14Classic-Regular.ttf",
-                  {.segments = true, .sizeFactor = 0.9, .lineFactor = 1.4}},
         // A system monospace font (bold).
         Candidate{"/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", {}},
         Candidate{"/usr/share/fonts/TTF/DejaVuSansMono-Bold.ttf", {}},
@@ -338,37 +334,13 @@ common::Result<HudFonts> loadHudFonts(const std::filesystem::path& fontsDirector
                       atlas.error().message);
             continue;
         }
-        if (i >= 2) {
+        if (i >= 1) {
             log::warn("No HUD font in {}; using {}", fontsDirectory.string(), c.file.string());
         }
         return HudFonts{.atlas = std::move(*atlas), .face = c.face};
     }
     return common::makeError("No HUD font could be loaded from " + fontsDirectory.string() +
                              " or the system.");
-}
-
-std::string segmentText(const HudTypeface& face, std::string_view text) {
-    if (!face.segments) {
-        return std::string(text);
-    }
-    // DSEG draws lowercase as capitals; its space is a quarter of a cell, too narrow to part
-    // words, so each blank becomes two (half a cell); the dashes and bullets it lacks become
-    // "-" and ">". Other missing symbols (✓ ✗) come from a fallback font.
-    std::u32string out;
-    for (const char32_t c : graphics::decodeUtf8(text)) {
-        switch (c) {
-            case U' ': out += U"  "; break;
-            case 0x2013:  // – en dash
-            case 0x2014:  // — em dash
-            case 0x2212:  // − minus
-            case 0x00B7:  // · middle dot
-                out += U'-';
-                break;
-            case 0x25B8: out += U'>'; break;  // ▸
-            default: out += c; break;
-        }
-    }
-    return graphics::encodeUtf8(out);
 }
 
 double hudFontPx(const HudTypeface& face, double pointSize, double pixelsPerPoint) noexcept {
@@ -514,7 +486,7 @@ void drawHud(Overlay& o, const HudTypeface& face, const Rect& area, const HudMod
         for (const std::string* text :
              {&hud.positionUtm, &hud.positionElevation, &hud.positionLatLon}) {
             if (!text->empty()) {
-                lines.emplace_back(segmentText(face, *text), color);
+                lines.emplace_back(*text, color);
             }
         }
         positionPlate = textPanel(o, face, px, {area.left() + margin, area.top() + margin}, lines);
@@ -542,7 +514,7 @@ void drawHud(Overlay& o, const HudTypeface& face, const Rect& area, const HudMod
     // would make them overlap.
     double headingTop = area.top() + margin;
     {
-        const std::string text = segmentText(face, hud.compass.heading.text);
+        const std::string& text = hud.compass.heading.text;
         const TextStyle style = textStyle(face, px, colorFor(hud.compass.heading.level));
         const Rect bounds =
             o.textBounds({area.center().x, headingTop}, text, style, TextAlign::Center);

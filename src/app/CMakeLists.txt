@@ -99,7 +99,5 @@ install(TARGETS drone_simulator
 # HUD fonts (FR-GFX-14) and their licences, found at run time in <prefix>/share/fonts.
 install(FILES ${PROJECT_SOURCE_DIR}/assets/fonts/B612-Regular.ttf
               ${PROJECT_SOURCE_DIR}/assets/fonts/B612-OFL.txt
-              ${PROJECT_SOURCE_DIR}/assets/fonts/DSEG14Classic-Regular.ttf
-              ${PROJECT_SOURCE_DIR}/assets/fonts/DSEG-LICENSE.txt
     DESTINATION ${DS_INSTALL_DATADIR}/fonts
     COMPONENT runtime)
