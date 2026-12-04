@@ -17,6 +17,7 @@
 #include "ds/physics/aerial_vehicle.hpp"
 #include "ds/physics/failures.hpp"
 #include "ds/physics/ground_vehicle.hpp"
+#include "ds/physics/humanoid_vehicle.hpp"
 #include "ds/physics/vehicle_factory.hpp"
 #include "ds/physics/wind.hpp"
 #include "ds/sim/events.hpp"
@@ -210,6 +211,10 @@ public:
     [[nodiscard]] physics::GroundVehicle* groundVehicle() noexcept;
     /// @brief The vehicle if it is a ground drone, else null.
     [[nodiscard]] const physics::GroundVehicle* groundVehicle() const noexcept;
+    /// @brief The vehicle as a humanoid, or null.
+    [[nodiscard]] physics::HumanoidVehicle* humanoidVehicle() noexcept;
+    /// @brief The vehicle as a humanoid, or null.
+    [[nodiscard]] const physics::HumanoidVehicle* humanoidVehicle() const noexcept;
     /// @brief Wind model.
     [[nodiscard]] const physics::WindModel& wind() const noexcept { return wind_; }
     /// @brief Weather generator settings in use.
