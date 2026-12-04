@@ -80,7 +80,7 @@ ctest --preset debug -L integration     # GUI, OpenGL and command-line tests
 - **Scene rendering tests** (in `ds_gl_tests`) render noon, sunset, full-moon and moonless
   scenes and a moon close-up and check image properties; set `DS_TEST_IMAGE_DIR=<dir>` to
   save the images. `SceneRenderTest.FrameTimeAt1080p` prints the frame time at 1920×1080 and
-  asserts 60 FPS on hardware renderers.
+  asserts 60 FPS on hardware renderers; it is skipped on GitHub Actions (`GITHUB_ACTIONS=true`).
 - **Command-line tests** run the real executable (`--version`, `--help`, invalid options).
 
 ### Valgrind

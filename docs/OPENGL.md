@@ -1334,7 +1334,7 @@ chunk (`levelBias`), rather than leaving holes.
     and snow, wet and snow-covered ground, orthophotos within the GPU budget, raindrops on the
     lens, lightning, manual exposure. `FrameTimeAt1080p` prints the frame time with and
     without heavy weather, and on hardware drivers (not llvmpipe or softpipe) expects less
-    than 16.7 ms. Property checks are used instead of golden images, which differ between
+    than 16.7 ms; it is skipped on GitHub Actions. Property checks are used instead of golden images, which differ between
     drivers.
 - **External tools.** RenderDoc or `apitrace` can capture a frame; every pass is a separate,
   recognisable group of draws in the order of section 12.

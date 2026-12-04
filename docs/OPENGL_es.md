@@ -1397,7 +1397,7 @@ bastas en todos los bloques (`levelBias`), en lugar de dejar huecos.
     lluvia y nieve, suelo mojado y nevado, ortofotos dentro del presupuesto de GPU, gotas en la
     lente, relámpagos, exposición manual. `FrameTimeAt1080p` imprime el tiempo de fotograma con
     y sin meteorología intensa y, con controladores de hardware (no llvmpipe ni softpipe), exige
-    menos de 16.7 ms. Se usan comprobaciones de propiedades en lugar de imágenes de referencia,
+    menos de 16.7 ms; no se ejecuta en GitHub Actions. Se usan comprobaciones de propiedades en lugar de imágenes de referencia,
     que difieren entre controladores.
 - **Herramientas externas.** RenderDoc o `apitrace` pueden capturar un fotograma; cada pasada
   es un grupo de dibujos separado y reconocible, en el orden de la sección 12.

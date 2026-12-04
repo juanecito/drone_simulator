@@ -22,9 +22,10 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
-#include <optional>
 #include <numbers>
+#include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -829,7 +830,11 @@ TEST_F(SceneRenderTest, ManualExposureIsApplied) {
 
 // NFR-PERF-01: ≥ 60 FPS at 1920×1080. Asserted only on hardware renderers (software
 // rasterisers such as llvmpipe are far slower); the measured time is always printed.
+// Skipped on GitHub Actions: llvmpipe on a shared runner makes it slow and says nothing.
 TEST_F(SceneRenderTest, FrameTimeAt1080p) {
+    if (const char* gha = std::getenv("GITHUB_ACTIONS"); gha && std::string_view{gha} == "true") {
+        GTEST_SKIP() << "Frame-time benchmark not run on GitHub Actions";
+    }
     constexpr int kW = 1920;
     constexpr int kH = 1080;
     QOpenGLFramebufferObject fbo(kW, kH);
