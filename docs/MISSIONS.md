@@ -563,7 +563,7 @@ One mission of the Drone Simulator (SPECIFICATION §4.9.1, docs/MISSIONS.md). Un
 | `failures` | array of object (failure) |  | max items 100 |  |
 | `scoring` | object |  |  |  |
 
-#### terrain — procedural
+### terrain — procedural
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -573,7 +573,7 @@ One mission of the Drone Simulator (SPECIFICATION §4.9.1, docs/MISSIONS.md). Un
 | `preset` | string |  |  | Built-in preset to start from, e.g. "rolling-hills". |
 | `params` | object (procParams) |  |  | Overrides of the procedural parameters (SPECIFICATION §4.5.2, §4.10 scene.terrain params). |
 
-#### terrain — online
+### terrain — online
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -585,7 +585,7 @@ One mission of the Drone Simulator (SPECIFICATION §4.9.1, docs/MISSIONS.md). Un
 | `imageryDataset` | string |  | min length 1 | Layer of the imagery provider; absent ⇒ its default. |
 | `maxResolutionM` | number |  | > 0 |  |
 
-#### terrain — file
+### terrain — file
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -609,7 +609,7 @@ One mission of the Drone Simulator (SPECIFICATION §4.9.1, docs/MISSIONS.md). Un
 | `imageryProvider` | string |  | min length 1 | Online imagery provider instead of orthophotoFiles (FR-TER-O10). |
 | `imageryDataset` | string |  | min length 1 | Layer of the imagery provider; absent ⇒ its default. |
 
-#### terrain.params (procedural overrides)
+### terrain.params (procedural overrides)
 
 Overrides of the procedural parameters (SPECIFICATION §4.5.2, §4.10 scene.terrain params).
 
@@ -629,7 +629,7 @@ Overrides of the procedural parameters (SPECIFICATION §4.5.2, §4.10 scene.terr
 | `snowLineM` | number |  | ≥ -9000, ≤ 9000 |  |
 | `flatZones` | array of object |  | max items 64 |  |
 
-#### origin
+### origin
 
 Geographic origin of the terrain.
 
@@ -638,7 +638,7 @@ Geographic origin of the terrain.
 | `geo` | array[3] | yes | min items 3 | [latitude °, longitude °, altitude m] (WGS84). |
 | `altRef` | "AGL" \| "AMSL" |  |  | Altitude reference: above the terrain (default) or above mean sea level. |
 
-#### extent
+### extent
 
 Bounded terrain centred on the origin (FR-TER-04a).
 
@@ -647,14 +647,14 @@ Bounded terrain centred on the origin (FR-TER-04a).
 | `widthM` | number | yes | ≥ 256, ≤ 200000 |  |
 | `lengthM` | number | yes | ≥ 256, ≤ 200000 |  |
 
-#### File reference (elevationFiles[], orthophotoFiles[])
+### File reference (elevationFiles[], orthophotoFiles[])
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
 | `path` | string | yes | min length 1, max length 1024 | Relative to the mission folder, or prefixed with library: for the geodata library; a path ending in '/' stands for every file of the format directly in that folder (no sha256). |
 | `sha256` | string |  | pattern `^[0-9a-fA-F]{64}$` |  |
 
-#### environment
+### environment
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -663,7 +663,7 @@ Bounded terrain centred on the origin (FR-TER-04a).
 | `lightPollution` | integer |  | ≥ 1, ≤ 9 |  |
 | `weather` | object (weather) |  |  | Seeded weather generator settings (§4.2.3). |
 
-#### environment.weather
+### environment.weather
 
 Seeded weather generator settings (§4.2.3).
 
@@ -683,7 +683,7 @@ Seeded weather generator settings (§4.2.3).
 | `timeline` | array of object (weatherChange) |  | max items 64 |  |
 | `forecast` | boolean |  |  |  |
 
-#### weather.timeline[]
+### weather.timeline[]
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -700,14 +700,14 @@ Seeded weather generator settings (§4.2.3).
 | `atS` | number | yes | ≥ 0 |  |
 | `transitionS` | number |  | ≥ 0 |  |
 
-#### wind
+### wind
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
 | `level` | integer |  | ≥ 0, ≤ 10 | Wind level 0–10 (Beaufort-based, §4.2.1). |
 | `fromDeg` | number |  | ≥ 0, ≤ 360 | Direction the wind blows from. |
 
-#### Cloud layer (clouds[])
+### Cloud layer (clouds[])
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -716,7 +716,7 @@ Seeded weather generator settings (§4.2.3).
 | `baseM` | number | yes | ≥ 0, ≤ 20000 |  |
 | `topM` | number |  | ≥ 0, ≤ 20000 |  |
 
-#### precipitation
+### precipitation
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -724,7 +724,7 @@ Seeded weather generator settings (§4.2.3).
 | `intensity` | "light" \| "moderate" \| "heavy" |  |  |  |
 | `rateMmH` | number |  | ≥ 0, ≤ 200 |  |
 
-#### vehicle
+### vehicle
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -733,7 +733,7 @@ Seeded weather generator settings (§4.2.3).
 | `customProfile` | object |  |  | Full embedded vehicle profile (same format as assets/vehicles). |
 | `allowProfileChange` | boolean |  |  |  |
 
-#### spawn
+### spawn
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -743,7 +743,7 @@ Seeded weather generator settings (§4.2.3).
 | `altRef` | "AGL" \| "AMSL" |  |  | Altitude reference: above the terrain (default) or above mean sea level. |
 | `headingDeg` | number |  | ≥ 0, ≤ 360 | Heading in degrees, clockwise from true north. |
 
-#### rules
+### rules
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -760,7 +760,7 @@ Seeded weather generator settings (§4.2.3).
 | `daylightOnly` | boolean |  |  |  |
 | `endAt` | "sunset" \| "sunrise" |  |  |  |
 
-#### items[]
+### items[]
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -788,7 +788,7 @@ Seeded weather generator settings (§4.2.3).
 | `rampLengthM` | number |  | > 0 | Bridges: length of each approach ramp (default: a 12° slope up to the deck). |
 | `kerbs` | boolean |  |  | Bridges: kerbs along both sides of the deck (default true). |
 
-#### utm
+### utm
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -797,7 +797,7 @@ Seeded weather generator settings (§4.2.3).
 | `northing` | number | yes | ≥ 0, ≤ 10000000 |  |
 | `alt` | number | yes | ≥ -500, ≤ 9000 |  |
 
-#### Objective: reachAltitude
+### Objective: reachAltitude
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -811,7 +811,7 @@ Seeded weather generator settings (§4.2.3).
 | `toleranceM` | number |  | > 0 |  |
 | `holdS` | number |  | ≥ 0 |  |
 
-#### Objective: reachWaypoint
+### Objective: reachWaypoint
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -829,7 +829,7 @@ Seeded weather generator settings (§4.2.3).
 | `holdS` | number |  | ≥ 0 |  |
 | `maxSpeedMs` | number |  | > 0 |  |
 
-#### Objective: hover
+### Objective: hover
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -846,7 +846,7 @@ Seeded weather generator settings (§4.2.3).
 | `altitudeToleranceM` | number |  | > 0 |  |
 | `durationS` | number | yes | > 0 |  |
 
-#### Objective: land
+### Objective: land
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -861,7 +861,7 @@ Seeded weather generator settings (§4.2.3).
 | `maxTouchdownSpeedMs` | number |  | > 0 |  |
 | `maxHeadingErrorDeg` | number |  | > 0, ≤ 180 |  |
 
-#### Objective: gateCourse
+### Objective: gateCourse
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -875,7 +875,7 @@ Seeded weather generator settings (§4.2.3).
 | `laps` | integer |  | ≥ 1, ≤ 100 |  |
 | `strictOrder` | boolean |  |  |  |
 
-#### Objective: deliver
+### Objective: deliver
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -890,7 +890,7 @@ Seeded weather generator settings (§4.2.3).
 | `cargoKg` | number | yes | > 0 |  |
 | `maxDropSpeedMs` | number |  | > 0 |  |
 
-#### Objective: inspect
+### Objective: inspect
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -905,7 +905,7 @@ Seeded weather generator settings (§4.2.3).
 | `maxAngleDeg` | number |  | > 0, ≤ 90 |  |
 | `durationS` | number |  | > 0 |  |
 
-#### Objective: survey
+### Objective: survey
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -921,7 +921,7 @@ Seeded weather generator settings (§4.2.3).
 | `coveragePct` | number |  | > 0, ≤ 100 |  |
 | `swathWidthM` | number |  | > 0 |  |
 
-#### Objective: returnHome
+### Objective: returnHome
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -933,7 +933,7 @@ Seeded weather generator settings (§4.2.3).
 | `bonus` | number |  | ≥ 0, ≤ 10000 |  |
 | `radiusM` | number |  | > 0 |  |
 
-#### Objective: park
+### Objective: park
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -949,7 +949,7 @@ Seeded weather generator settings (§4.2.3).
 | `maxSpeedMs` | number |  | > 0 |  |
 | `holdS` | number |  | ≥ 0 |  |
 
-#### failures[]
+### failures[]
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|
@@ -963,7 +963,7 @@ Seeded weather generator settings (§4.2.3).
 | `offsetDeg` | number |  | ≥ -180, ≤ 180 |  |
 | `driftMs` | number |  | ≥ 0 |  |
 
-#### scoring.stars[]
+### scoring.stars[]
 
 | Field | Type | Required | Limits | Description |
 |-------|------|----------|--------|-------------|

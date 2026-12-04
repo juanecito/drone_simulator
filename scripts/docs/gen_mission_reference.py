@@ -121,7 +121,7 @@ def generate():
            ""]
     for title, name in SECTIONS:
         node = schema if name is None else schema["$defs"][name]
-        out.append(f"#### {title}")
+        out.append(f"### {title}")
         out.append("")
         if node.get("description"):
             out.append(node["description"])
