@@ -121,14 +121,6 @@ THE SOFTWARE.
 - SIL Open Font License 1.1 (`LICENSES/OFL-1.1.txt`; the upstream copy is
   `assets/fonts/B612-OFL.txt`).
 
-### DSEG14 Classic Regular font (`assets/fonts/DSEG14Classic-Regular.ttf`)
-
-- HUD text, as on a 14-segment display. Copyright (c) 2017 keshikan (<http://www.keshikan.net>),
-  with Reserved Font Name "DSEG". DSEG v0.46 (<https://github.com/keshikan/DSEG>), unmodified.
-  Installed as `/opt/drone_simulator/share/fonts/DSEG14Classic-Regular.ttf`.
-- SIL Open Font License 1.1 (`LICENSES/OFL-1.1.txt`; the upstream copy is
-  `assets/fonts/DSEG-LICENSE.txt`).
-
 ### OpenGL Mathematics (GLM) 0.9.9.8 — header-only, compiled into the binary
 
 - © 2005 G-Truc Creation — <https://github.com/g-truc/glm>

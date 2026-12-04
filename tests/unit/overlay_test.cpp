@@ -179,18 +179,10 @@ TEST(Overlay, TextLayoutAlignsAndElides) {
     EXPECT_EQ(o.elide("Short", 20.0, 400.0), "Short");
 }
 
-TEST(HudOverlay, SegmentTextOnlyForSegmentFonts) {
-    const sim::HudTypeface plain;
-    const sim::HudTypeface segments{.segments = true};
-    EXPECT_EQ(sim::segmentText(plain, "A – B"), "A – B");
-    EXPECT_EQ(sim::segmentText(segments, "A – B·▸"), "A  -  B->");
-}
-
 TEST(HudOverlay, LoadsTheBundledFontFirst) {
     auto fonts = sim::loadHudFonts(kFonts, {});
     ASSERT_TRUE(fonts.has_value()) << fonts.error().message;
     EXPECT_EQ(fonts->atlas->files().front().filename(), "B612-Regular.ttf");
-    EXPECT_FALSE(fonts->face.segments);
 }
 
 TEST(HudOverlay, DrawsEveryPartOfTheHud) {

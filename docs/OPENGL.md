@@ -1146,7 +1146,7 @@ shape or text run, with their triangles:
 | Text | one quad per glyph, from the glyph atlas; a halo command, then a fill command |
 
 **Glyphs.** `GlyphAtlas` (`src/core/graphics/glyph_atlas.cpp`) opens the HUD font with
-FreeType: B612 from `assets/fonts`, else DSEG14 Classic, else a system monospace font, plus
+FreeType: B612 from `assets/fonts`, else a system monospace font, plus
 system fallback fonts for the characters it lacks (✓ ✗, thin spaces). A glyph is rasterised
 on first use as a **signed distance field** (`FT_RENDER_MODE_SDF`, FreeType 2.11 or newer;
 `kBasePx` = 48 px per em, spread `kSpreadPx` = ±10 px) and shelf-packed, with 1 empty texel

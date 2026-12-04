@@ -1192,7 +1192,7 @@ registra **comandos**, uno por forma o tramo de texto, con sus triángulos:
 | Texto | un cuadrilátero por glifo, del atlas de glifos; un comando de halo y después uno de relleno |
 
 **Glifos.** `GlyphAtlas` (`src/core/graphics/glyph_atlas.cpp`) abre la fuente del HUD con
-FreeType: B612 de `assets/fonts`, si no DSEG14 Classic, si no una fuente monoespaciada del
+FreeType: B612 de `assets/fonts`, si no una fuente monoespaciada del
 sistema, más fuentes de respaldo del sistema para los caracteres que le falten (✓ ✗, espacios
 finos). Cada glifo se rasteriza la primera vez que se usa como **campo de distancia con
 signo** (`FT_RENDER_MODE_SDF`, FreeType 2.11 o posterior; `kBasePx` = 48 px por em,

@@ -31,7 +31,6 @@ namespace ds::sim {
 
 /// @brief How text is drawn with the loaded HUD font.
 struct HudTypeface {
-    bool segments = false;    ///< DSEG: text goes through segmentText().
     double sizeFactor = 1.0;  ///< Font size relative to the requested one.
     double lineFactor = 1.1;  ///< Line distance in font heights.
     double outline = 3.0;     ///< Width of the dark outline (halo), overlay units.
@@ -48,15 +47,11 @@ struct HudFonts {
 /// those of a fixed list of common locations that exist.
 [[nodiscard]] std::vector<std::filesystem::path> systemFallbackFonts();
 
-/// @brief Loads the HUD font from @p fontsDirectory: B612 (cockpit display font), else DSEG14
-/// Classic, else a system monospace font; @p fallbacks are added for missing characters.
+/// @brief Loads the HUD font from @p fontsDirectory: B612 (cockpit display font), else a system
+/// monospace font; @p fallbacks are added for missing characters.
 /// @return An error if no font at all can be read.
 [[nodiscard]] common::Result<HudFonts> loadHudFonts(
     const std::filesystem::path& fontsDirectory, std::span<const std::filesystem::path> fallbacks);
-
-/// @brief Text as a 14-segment display shows it (DSEG face only; otherwise unchanged): each
-/// blank doubled, dashes and bullets as "-" and ">". Apply once.
-[[nodiscard]] std::string segmentText(const HudTypeface& face, std::string_view text);
 
 /// @brief Options of drawHud().
 struct HudOverlayOptions {

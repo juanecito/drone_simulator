@@ -68,13 +68,6 @@ Comment: B612 Regular, the HUD font, unmodified from
  https://github.com/google/fonts/tree/main/ofl/b612. Installed as
  /opt/drone_simulator/share/fonts/B612-Regular.ttf.
 
-Files: assets/fonts/DSEG14Classic-Regular.ttf assets/fonts/DSEG-LICENSE.txt
-Copyright: 2017 keshikan (http://www.keshikan.net), with Reserved Font Name "DSEG"
-License: OFL-1.1
-Comment: DSEG14 Classic Regular, the HUD font, unmodified from DSEG v0.46
- (https://github.com/keshikan/DSEG). Installed as
- /opt/drone_simulator/share/fonts/DSEG14Classic-Regular.ttf.
-
 Files: third_party/glad/src/* third_party/glad/include/glad/*
 Copyright: David Herberth and the glad contributors (generator)
            The Khronos Group Inc. (OpenGL API registry)
