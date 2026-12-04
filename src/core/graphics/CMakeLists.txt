@@ -14,6 +14,7 @@ ds_add_core_module(graphics
         drone_model.cpp
         light.cpp
         rover_model.cpp
+        humanoid_model.cpp
         mesh.cpp
         mesh_loader.cpp
         shader_library.cpp

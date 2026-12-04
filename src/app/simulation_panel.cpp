@@ -358,11 +358,31 @@ void SimulationPanel::refresh() {
                      .arg(g.slopeDeg, 0, 'f', 0)
                      .arg(
                          QString::fromUtf8(surface.data(), static_cast<qsizetype>(surface.size())));
-        lines << tr("Wheel slip up to %1 %   motors L %2 % R %3 %%4")
-                     .arg(100.0 * g.maxSlip, 0, 'f', 0)
-                     .arg(100.0 * g.leftCommand, 0, 'f', 0)
-                     .arg(100.0 * g.rightCommand, 0, 'f', 0)
-                     .arg(g.braking ? tr("   braking") : QString());
+        if (const physics::HumanoidTelemetry& h = t.humanoid; h.present) {
+            const auto gait = physics::gaitStateName(h.gait);
+            lines << tr("Gait: %1   %2 steps   last %3 m   %4 /min")
+                         .arg(QString::fromUtf8(gait.data(), static_cast<qsizetype>(gait.size())))
+                         .arg(h.steps)
+                         .arg(h.stepLengthM, 0, 'f', 2)
+                         .arg(h.cadenceSpm, 0, 'f', 0);
+            lines << tr("Tilt %1°   balance margin %2 m   feet %3 / %4 N%5")
+                         .arg(h.tiltDeg, 0, 'f', 1)
+                         .arg(h.balanceMarginM, 0, 'f', 2)
+                         .arg(h.feet[0].loadN, 0, 'f', 0)
+                         .arg(h.feet[1].loadN, 0, 'f', 0)
+                         .arg(h.feet[0].slipping || h.feet[1].slipping ? tr("   slipping")
+                                                                       : QString());
+            lines << tr("Power %1 W   speed command %2 m/s   turn %3°/s")
+                         .arg(h.powerW, 0, 'f', 0)
+                         .arg(h.speedCommandMs, 0, 'f', 2)
+                         .arg(h.turnRateCommandDps, 0, 'f', 0);
+        } else {
+            lines << tr("Wheel slip up to %1 %   motors L %2 % R %3 %%4")
+                         .arg(100.0 * g.maxSlip, 0, 'f', 0)
+                         .arg(100.0 * g.leftCommand, 0, 'f', 0)
+                         .arg(100.0 * g.rightCommand, 0, 'f', 0)
+                         .arg(g.braking ? tr("   braking") : QString());
+        }
     } else {
         lines << tr("%1   %2").arg(fromStd(hud.altitudeAgl.text), fromStd(hud.altitudeAmsl.text));
         lines << tr("%1   %2").arg(fromStd(hud.speed.text), fromStd(hud.verticalSpeed.text));

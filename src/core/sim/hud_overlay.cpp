@@ -160,6 +160,9 @@ void rectWithPen(Overlay& o, const Rect& r, Rgba8 fill, double penWidth, Rgba8 p
 // bar (the marker reaching an end means the wheels on the other side lift) and a top view of
 // the wheels coloured by their slip (grey: off the ground).
 void groundGauges(Overlay& o, glm::dvec2 topLeft, const HudGround& g, double scale) {
+    if (g.wheelCount == 0) {
+        return;  // A walking robot: its balance is on the roll read-out and the warnings.
+    }
     const double barW = 110.0 * scale;
     const double barH = 7.0 * scale;
     const Rect bar{topLeft.x, topLeft.y, barW, barH};

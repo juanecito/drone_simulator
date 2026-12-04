@@ -35,6 +35,7 @@
 #include "ds/input/keyboard.hpp"
 #include "ds/physics/aerial_profile.hpp"
 #include "ds/physics/ground_profile.hpp"
+#include "ds/physics/humanoid_profile.hpp"
 #include "ds/storage/input_profile_store.hpp"
 #include "ds/storage/session_store.hpp"
 #include "ds/storage/storage_service.hpp"
@@ -96,10 +97,10 @@ TEST_F(SimulationPanelsTest, BuiltInProfilesAreStoredAndSelectable) {
             builtIn << p.key;
         }
     }
-    EXPECT_EQ(builtIn,
-              (QStringList{"camera-250g", "fpv-5in-racer", "survey-1500g", "rover-4wd-3kg"}));
-    ASSERT_EQ(sim_->profiles(physics::VehicleType::Ground).size(), 1);
-    EXPECT_EQ(sim_->profiles(physics::VehicleType::Ground).front().key, "rover-4wd-3kg");
+    EXPECT_EQ(builtIn, (QStringList{"camera-250g", "fpv-5in-racer", "survey-1500g",
+                                    "humanoid-180cm-50kg", "rover-4wd-3kg"}));
+    ASSERT_EQ(sim_->profiles(physics::VehicleType::Ground).size(), 2);
+    EXPECT_EQ(sim_->profiles(physics::VehicleType::Ground).back().key, "rover-4wd-3kg");
     EXPECT_EQ(sim_->vehicleType(), physics::VehicleType::Aerial);
     EXPECT_EQ(sim_->aerialProfile()->key, SimulationController::kDefaultProfile);
 
@@ -407,8 +408,11 @@ TEST_F(SimulationPanelsTest, VehicleTypeSwitchesAndIsRemembered) {
     ASSERT_TRUE(sim_->selectVehicleType(physics::VehicleType::Aerial).has_value());
     EXPECT_EQ(sim_->profileKey(), QStringLiteral("survey-1500g"));
 
-    // A profile of the other type cannot be applied as an edit of this one.
+    // A profile of the other type cannot be applied as an edit of this one, nor a humanoid as
+    // an edit of a rover.
     EXPECT_FALSE(sim_->applyProfile(physics::GroundProfile{}).has_value());
+    ASSERT_TRUE(sim_->selectVehicleType(physics::VehicleType::Ground).has_value());
+    EXPECT_FALSE(sim_->applyProfile(physics::HumanoidProfile{}).has_value());
 }
 
 TEST_F(SimulationPanelsTest, KeyboardDrivesTheRoverAndIsRecorded) {
@@ -507,8 +511,10 @@ TEST_F(SimulationPanelsTest, VehiclePanelEditsGroundProfiles) {
     EXPECT_FALSE(aerialEditor->isVisibleTo(&vehicle));
     auto* combo = vehicle.findChild<QComboBox*>(QStringLiteral("ProfileCombo"));
     ASSERT_NE(combo, nullptr);
-    ASSERT_EQ(combo->count(), 1);
-    EXPECT_EQ(combo->itemData(0).toString(), QStringLiteral("rover-4wd-3kg"));
+    ASSERT_EQ(combo->count(), 2);
+    EXPECT_EQ(combo->itemData(0).toString(), QStringLiteral("humanoid-180cm-50kg"));
+    EXPECT_EQ(combo->itemData(1).toString(), QStringLiteral("rover-4wd-3kg"));
+    EXPECT_EQ(combo->currentIndex(), 1);
     auto* figures = vehicle.findChild<QLabel*>(QStringLiteral("FiguresLabel"));
     ASSERT_NE(figures, nullptr);
     EXPECT_TRUE(figures->text().contains(QStringLiteral("Top speed")));
@@ -532,17 +538,105 @@ TEST_F(SimulationPanelsTest, VehiclePanelEditsGroundProfiles) {
                     })
                     .get();
     ASSERT_TRUE(rows.has_value());
-    EXPECT_EQ(rows->size(), 2U);  // The built-in rover and the new one.
+    EXPECT_EQ(rows->size(), 3U);  // The built-in humanoid and rover, and the new one.
     auto loaded = sim_->profileFor(*key);
     ASSERT_TRUE(loaded.has_value());
     ASSERT_TRUE(std::holds_alternative<physics::GroundProfile>(*loaded));
     EXPECT_NEAR(std::get<physics::GroundProfile>(*loaded).chassis.massKg, 3.4, 1e-9);
-    EXPECT_EQ(sim_->profiles(physics::VehicleType::Ground).size(), 2);
+    EXPECT_EQ(sim_->profiles(physics::VehicleType::Ground).size(), 3);
     EXPECT_EQ(sim_->profiles(physics::VehicleType::Aerial).size(), 3);
 
     // Deleting it falls back to the default rover, not to an aerial profile.
     ASSERT_TRUE(sim_->deleteProfile(*key).has_value());
     EXPECT_EQ(sim_->profileKey(), QStringLiteral("rover-4wd-3kg"));
+}
+
+// --- Humanoid robot (walking ground drone) --------------------------------------------------
+
+TEST_F(SimulationPanelsTest, HumanoidWalksWithTheGroundControlsAndIsDrawn) {
+    ASSERT_TRUE(sim_->selectVehicleType(physics::VehicleType::Ground).has_value());
+    ASSERT_TRUE(sim_->selectProfile(QStringLiteral("humanoid-180cm-50kg")).has_value());
+    ASSERT_NE(sim_->humanoidProfile(), nullptr);
+    EXPECT_EQ(sim_->groundProfile(), nullptr);
+    EXPECT_EQ(sim_->vehicleType(), physics::VehicleType::Ground);
+    EXPECT_EQ(sim_->vehicleControls(), input::VehicleControls::Ground);
+    run(1.0);
+    ASSERT_TRUE(sim_->snapshot().telemetry.humanoid.present);
+    EXPECT_EQ(sim_->snapshot().telemetry.humanoid.gait, physics::GaitState::Standing);
+    const glm::dvec3 start = sim_->snapshot().body.position;
+    EXPECT_NEAR(start.y - groundUnderVehicle(), 0.95, 0.05);
+
+    // Drawn: body, legs (hip, thigh, knee, shank, ankle, foot), arms and head lamps.
+    sim_->setCameraMode(graphics::CameraMode::Chase);
+    sim_->updateFrame(0.016, 16.0 / 9.0);
+    EXPECT_EQ(sim_->drawItems().size(), 1U + 2U * 6U + 2U * 4U + 2U);
+    ASSERT_TRUE(sim_->hud().ground.has_value());
+    EXPECT_EQ(sim_->hud().ground->wheelCount, 0);
+
+    // W walks forwards.
+    sim_->keyboardAction(input::KeyboardAction::ToggleArm);
+    run(0.2);
+    ASSERT_TRUE(sim_->snapshot().telemetry.armed);
+    sim_->setFlightKeys(static_cast<std::uint32_t>(input::FlightKey::ThrottleUp));
+    run(4.0);
+    sim_->updateFrame(0.016, 16.0 / 9.0);
+    EXPECT_EQ(sim_->snapshot().telemetry.humanoid.gait, physics::GaitState::Walking);
+    const glm::dvec3 moved = sim_->snapshot().body.position - start;
+    EXPECT_GT(std::hypot(moved.x, moved.z), 2.0);
+    EXPECT_EQ(sim_->hud().mode.text, "Manual Walking");
+    EXPECT_TRUE(sim_->hud().ground->slip.text.starts_with("STEP"));
+    // Released, it stops on both feet.
+    sim_->setFlightKeys(0);
+    run(4.0);
+    EXPECT_EQ(sim_->snapshot().telemetry.humanoid.gait, physics::GaitState::Standing);
+
+    // Head lamps, aimed forwards and down; the head camera sits behind the visor.
+    sim_->keyboardAction(input::KeyboardAction::ToggleLights);
+    run(0.1);
+    sim_->updateFrame(0.016, 16.0 / 9.0);
+    ASSERT_EQ(sim_->lights().size(), 2U);
+    const glm::dvec3 nose = sim_->vehiclePose().orientation * glm::dvec3(1.0, 0.0, 0.0);
+    for (const graphics::SpotLight& l : sim_->lights()) {
+        EXPECT_GT(glm::dot(l.direction, nose), 0.9);
+        EXPECT_LT(l.direction.y, 0.0);
+    }
+    sim_->setCameraMode(graphics::CameraMode::Fpv);
+    sim_->updateFrame(0.016, 16.0 / 9.0);
+    EXPECT_GT(sim_->vehicleCamera().position.y - groundUnderVehicle(), 1.5);  // Eye height.
+}
+
+TEST_F(SimulationPanelsTest, VehiclePanelEditsHumanoidProfiles) {
+    app::VehiclePanel vehicle(*sim_);
+    auto* humanoidEditor = vehicle.findChild<QWidget*>(QStringLiteral("HumanoidEditor"));
+    ASSERT_NE(humanoidEditor, nullptr);
+    EXPECT_FALSE(humanoidEditor->isVisibleTo(&vehicle));
+    ASSERT_TRUE(sim_->selectVehicleType(physics::VehicleType::Ground).has_value());
+    ASSERT_TRUE(sim_->selectProfile(QStringLiteral("humanoid-180cm-50kg")).has_value());
+    EXPECT_TRUE(humanoidEditor->isVisibleTo(&vehicle));
+    EXPECT_FALSE(
+        vehicle.findChild<QWidget*>(QStringLiteral("GroundEditor"))->isVisibleTo(&vehicle));
+    auto* figures = vehicle.findChild<QLabel*>(QStringLiteral("FiguresLabel"));
+    ASSERT_NE(figures, nullptr);
+    EXPECT_TRUE(figures->text().contains(QStringLiteral("Top walking speed")));
+    EXPECT_TRUE(figures->text().contains(QStringLiteral("kWh")));
+
+    auto* mass = vehicle.findChild<QDoubleSpinBox*>(QStringLiteral("HumanoidParam/body/massKg"));
+    ASSERT_NE(mass, nullptr);
+    EXPECT_DOUBLE_EQ(mass->value(), 50.0);
+    mass->setValue(55.0);
+    vehicle.findChild<QPushButton*>(QStringLiteral("ApplyProfileButton"))->click();
+    EXPECT_TRUE(sim_->profileModified());
+    ASSERT_NE(sim_->humanoidProfile(), nullptr);
+    EXPECT_NEAR(sim_->humanoidProfile()->body.massKg, 55.0, 1e-9);
+
+    // Saved as a ground profile; it loads back as a humanoid.
+    auto key = sim_->saveProfileAs(QStringLiteral("Heavy Humanoid"));
+    ASSERT_TRUE(key.has_value());
+    auto loaded = sim_->profileFor(*key);
+    ASSERT_TRUE(loaded.has_value());
+    ASSERT_TRUE(std::holds_alternative<physics::HumanoidProfile>(*loaded));
+    EXPECT_NEAR(std::get<physics::HumanoidProfile>(*loaded).body.massKg, 55.0, 1e-9);
+    EXPECT_EQ(sim_->profiles(physics::VehicleType::Ground).size(), 3);
 }
 
 TEST_F(SimulationPanelsTest, JoystickMappingsAreKeptPerVehicleType) {

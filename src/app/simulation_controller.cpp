@@ -38,6 +38,7 @@ constexpr double kChaseArmLengths = 14.0;
 constexpr double kMinChaseDistanceM = 1.5;
 constexpr double kMaxChaseDistanceM = 6.0;
 constexpr double kChaseRoverLengths = 4.0;
+constexpr double kChaseHumanoidHeights = 2.5;
 
 const char* typeName(physics::VehicleType type) {
     return type == physics::VehicleType::Ground ? "ground" : "aerial";
@@ -324,6 +325,7 @@ void SimulationController::restoreSelections() {
     profile_ = profile ? *profile : builtIn_.front();
     model_.reset();
     rover_.reset();
+    humanoid_.reset();
 
     // Joystick profiles chosen last time (applied even if the device is not plugged in yet:
     // the selector falls back to the keyboard until it appears).
@@ -507,6 +509,7 @@ void SimulationController::setFlownProfile(const physics::VehicleProfile& profil
     modified_ = modified;
     model_.reset();
     rover_.reset();
+    humanoid_.reset();
     loop_->post([profile](sim::World& w) { w.setProfile(profile); });
     selector_->keyboardAction(input::KeyboardAction::Reset);
     if (typeChanged) {
@@ -578,7 +581,7 @@ common::Result<void> SimulationController::applyProfile(const physics::VehiclePr
     if (replay_) {
         return common::makeError("The vehicle profile is locked during a replay.");
     }
-    if (physics::profileType(profile) != vehicleType()) {
+    if (profile.index() != profile_.index()) {
         return common::makeError("The edited profile is of another vehicle type.");
     }
     auto checked = validated(profile);
@@ -746,10 +749,10 @@ common::Result<std::unique_ptr<missions::MissionRunner>> SimulationController::e
         return common::makeError(entered.error().message);
     }
     missions::MissionPlacement placement;
-    placement.origin = geo::LatLon{scene_->terrain().origin.latitudeDeg,
-                                   scene_->terrain().origin.longitudeDeg};
-    auto query = std::make_shared<const terrain::TerrainQuery>(
-        scene_->source(), scene_->layout(), scene_->terrain().origin.heightM);
+    placement.origin =
+        geo::LatLon{scene_->terrain().origin.latitudeDeg, scene_->terrain().origin.longitudeDeg};
+    auto query = std::make_shared<const terrain::TerrainQuery>(scene_->source(), scene_->layout(),
+                                                               scene_->terrain().origin.heightM);
     placement.ground = [query](double x, double z) { return query->height(x, z); };
     placement.originAltitudeM = scene_->terrain().origin.heightM;
     placement.extent = scene_->source()->extent();
@@ -804,6 +807,7 @@ common::Result<void> SimulationController::startMission(const missions::MissionD
     modified_ = false;
     model_.reset();
     rover_.reset();
+    humanoid_.reset();
     if (typeChanged) {
         activateJoystick();
     }
@@ -847,12 +851,12 @@ void SimulationController::retryMission() {
         return;
     }
     selector_->keyboardAction(input::KeyboardAction::Reset);
-    loop_->post([home = home_, heading = homeHeadingRad_,
-                 utc = mission_->environment.utc](sim::World& w) {
-        w.setUtc(utc);
-        w.resetAt(home, heading);
-        w.retryMission();
-    });
+    loop_->post(
+        [home = home_, heading = homeHeadingRad_, utc = mission_->environment.utc](sim::World& w) {
+            w.setUtc(utc);
+            w.resetAt(home, heading);
+            w.retryMission();
+        });
     lastMissionState_.reset();
     if (loop_->state() == sim::RunState::Paused) {
         loop_->resume();
@@ -901,6 +905,7 @@ void SimulationController::endMission() {
     modified_ = freeProfileModified_;
     model_.reset();
     rover_.reset();
+    humanoid_.reset();
     if (typeChanged) {
         activateJoystick();
     }
@@ -1094,6 +1099,7 @@ common::Result<void> SimulationController::startReplay(const storage::ReplayReco
     modified_ = false;
     model_.reset();
     rover_.reset();
+    humanoid_.reset();
     if (typeChanged) {
         activateJoystick();
     }
@@ -1147,6 +1153,7 @@ void SimulationController::stopReplay() {
     modified_ = freeProfileModified_;
     model_.reset();
     rover_.reset();
+    humanoid_.reset();
     if (typeChanged) {
         activateJoystick();
     }
@@ -1225,6 +1232,9 @@ graphics::FpvCameraParams SimulationController::fpvParams() const {
     if (model_) {
         const glm::dvec3& body = model_->shape().bodySize;
         p.offsetBody = {0.5 * body.x + 0.15 * body.y, 0.0, -0.1 * body.z};
+    } else if (humanoid_) {
+        // Behind the visor.
+        p.offsetBody = humanoid_->cameraAt();
     } else if (rover_) {
         // On top of the shell, near the front.
         const graphics::RoverShape& shape = rover_->shape();
@@ -1440,7 +1450,7 @@ void SimulationController::updateFrame(double dt, double aspect) {
                                          s.windMeanSpeedMs, s.weatherTimeS + ahead);
     updateLens();
 
-    if (!model_ && !rover_) {
+    if (!model_ && !rover_ && !humanoid_) {
         buildModel();
     }
     if (cameraMode_ != graphics::CameraMode::Free) {
@@ -1471,7 +1481,10 @@ void SimulationController::updateFrame(double dt, double aspect) {
     }
     // Headlights light the scene from every camera, the vehicle's own included.
     lights_.clear();
-    if (rover_ && s.telemetry.type == physics::VehicleType::Ground) {
+    if (humanoid_ && s.telemetry.humanoid.present) {
+        humanoid_->appendLights(humanoidState(s), lights_);
+    } else if (rover_ && s.telemetry.type == physics::VehicleType::Ground &&
+               !s.telemetry.humanoid.present) {
         rover_->appendLights(roverState(s), lights_);
     }
 
@@ -1481,8 +1494,7 @@ void SimulationController::updateFrame(double dt, double aspect) {
         options.showLatLon = settings_->coordinateDisplay() == CoordinateDisplay::UtmAndLatLon;
     }
     options.timeZone = scene_->environment().timeZone;
-    if (cameraMode_ == graphics::CameraMode::LineOfSight || !s.ruleWarnings.empty() ||
-        mission_) {
+    if (cameraMode_ == graphics::CameraMode::LineOfSight || !s.ruleWarnings.empty() || mission_) {
         options.pilotPosition = rig_.pilotEye();
     }
     options.showMarkers = !mission_ || mission_->rules.showMarkers;
@@ -1524,6 +1536,21 @@ void SimulationController::buildModel() {
         rover_ = std::make_unique<graphics::RoverModel>(std::move(shape));
         rig_.setChaseDistance(std::clamp(kChaseRoverLengths * g->chassis.lengthM,
                                          kMinChaseDistanceM, kMaxChaseDistanceM));
+    } else if (const physics::HumanoidProfile* h = humanoidProfile()) {
+        graphics::HumanoidShape shape;
+        shape.heightM = h->body.heightM;
+        shape.comHeightM = h->body.comHeightM;
+        shape.hipBelowComM = h->legs.hipBelowComM;
+        shape.hipWidthM = h->body.hipWidthM;
+        shape.shoulderWidthM = h->body.shoulderWidthM;
+        shape.depthM = h->body.depthM;
+        shape.legLengthM = h->legs.legLengthM;
+        shape.footLengthM = h->legs.footLengthM;
+        shape.footWidthM = h->legs.footWidthM;
+        shape.cameraUptiltDeg = h->camera.uptiltDeg;
+        humanoid_ = std::make_unique<graphics::HumanoidModel>(shape);
+        rig_.setChaseDistance(std::clamp(kChaseHumanoidHeights * h->body.heightM,
+                                         kMinChaseDistanceM, kMaxChaseDistanceM));
     }
     applyModelFile();
 }
@@ -1531,7 +1558,11 @@ void SimulationController::buildModel() {
 void SimulationController::applyModelFile() {
     const physics::AerialProfile* a = aerialProfile();
     const physics::GroundProfile* g = groundProfile();
-    const std::string& file = a != nullptr ? a->modelFile : g != nullptr ? g->modelFile : "";
+    const physics::HumanoidProfile* h = humanoidProfile();
+    const std::string& file = a != nullptr   ? a->modelFile
+                              : g != nullptr ? g->modelFile
+                              : h != nullptr ? h->modelFile
+                                             : "";
     if (file.empty()) {
         return;
     }
@@ -1552,6 +1583,9 @@ void SimulationController::applyModelFile() {
     } else if (rover_) {
         graphics::fitMesh(*mesh, rover_->bodyBounds(), 2, 1.0F);
         rover_->setBodyMesh(std::move(mesh));
+    } else if (humanoid_) {
+        graphics::fitMesh(*mesh, humanoid_->bodyBounds(), 2, 1.0F);
+        humanoid_->setBodyMesh(std::move(mesh));
     }
 }
 
@@ -1571,8 +1605,32 @@ graphics::RoverVisualState SimulationController::roverState(const sim::WorldSnap
     return v;
 }
 
+graphics::HumanoidVisualState SimulationController::humanoidState(
+    const sim::WorldSnapshot& s) const {
+    const physics::HumanoidTelemetry& h = s.telemetry.humanoid;
+    graphics::HumanoidVisualState v;
+    v.position = pose_.position;
+    v.orientation = pose_.orientation;
+    // The feet come from the snapshot; the body is drawn at the smoothed pose: move the feet
+    // along so the legs stay attached.
+    const glm::dvec3 drift = pose_.position - glm::dvec3(s.body.position);
+    for (std::size_t i = 0; i < 2; ++i) {
+        v.feet[i] = glm::dvec3(h.feet[i].position) +
+                    (h.gait == physics::GaitState::Fallen ? drift : glm::dvec3(0.0));
+        v.footYawRad[i] = h.feet[i].yawRad;
+    }
+    v.fallen = h.gait == physics::GaitState::Fallen;
+    v.lights = s.controls.lights;
+    return v;
+}
+
 void SimulationController::appendVehicleItems(const sim::WorldSnapshot& s) {
-    if (rover_ && s.telemetry.type == physics::VehicleType::Ground) {
+    if (humanoid_ && s.telemetry.humanoid.present) {
+        humanoid_->appendDrawItems(humanoidState(s), items_);
+        return;
+    }
+    if (rover_ && s.telemetry.type == physics::VehicleType::Ground &&
+        !s.telemetry.humanoid.present) {
         rover_->appendDrawItems(roverState(s), items_);
         return;
     }

@@ -74,8 +74,10 @@ struct BatteryWarningEvent {
     enum class Level { Low, Critical, Depleted };
     Level level = Level::Low;  ///< New level.
 };
-/// @brief A ground drone rolled over (M6).
-struct RolloverEvent {};
+/// @brief A ground drone rolled over (M6), or a humanoid fell over.
+struct RolloverEvent {
+    bool fell = false;  ///< A humanoid that fell (instead of a rover that rolled over).
+};
 /// @brief A ground drone is stuck (M6).
 struct VehicleStuckEvent {};
 /// @brief The vehicle fell into water.

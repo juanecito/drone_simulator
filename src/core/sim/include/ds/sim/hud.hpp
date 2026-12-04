@@ -42,7 +42,7 @@ struct HudOptions {
     std::string timeZone = "UTC";  ///< Zone of the local clock.
     /// Pilot position for line-of-sight flying (distance to pilot), if known.
     std::optional<physics::Vec3> pilotPosition;
-    bool showMarkers = true;       ///< Guidance markers for the mission's targets.
+    bool showMarkers = true;  ///< Guidance markers for the mission's targets.
     /// Bounded terrain: a soft geofence warns before its edge (FR-TER-O08).
     std::optional<terrain::Extent> terrainExtent;
 };
@@ -90,7 +90,7 @@ struct HudGround {
     /// Lateral load transfer (N_right − N_left) / ΣN: ±1 = one side's wheels lifting.
     double loadTransfer = 0.0;
     HudLevel stability = HudLevel::Normal;  ///< Level of the load transfer.
-    int wheelCount = 0;                     ///< Wheels (left side first, front to rear).
+    int wheelCount = 0;  ///< Wheels (left side first, front to rear); 0 for a walking robot.
     std::array<double, physics::kMaxWheels> wheelSlip{};   ///< Combined slip per wheel.
     std::array<bool, physics::kMaxWheels> wheelContact{};  ///< Wheel on the ground.
 };
@@ -99,6 +99,10 @@ struct HudGround {
 inline constexpr double kRolloverCaution = 0.6;
 /// @brief Load transfer above which it is red (the inner wheels are about to lift).
 inline constexpr double kRolloverWarning = 0.85;
+/// @brief Humanoid body tilt above which the balance warning is amber, degrees.
+inline constexpr double kBalanceCautionDeg = 12.0;
+/// @brief Humanoid body tilt above which it is red (about to fall), degrees.
+inline constexpr double kBalanceWarningDeg = 25.0;
 /// @brief Combined slip above which a tyre is past its peak grip (amber).
 inline constexpr double kSlipCaution = 0.2;
 /// @brief Combined slip of a spinning or locked tyre (red).
@@ -140,7 +144,7 @@ struct HudModel {
     std::optional<HudMission> mission;  ///< Mission panel, while a mission is flown.
     /// Ground drone read-outs (empty for aerial drones, whose altitude items are used instead).
     std::optional<HudGround> ground;
-    std::vector<HudMarker> markers;     ///< Guidance markers.
+    std::vector<HudMarker> markers;  ///< Guidance markers.
 };
 
 /// @brief Replay read-out: "REPLAY 0:12 / 1:30", "REPLAY ENDED 1:30" (amber) at the end, empty

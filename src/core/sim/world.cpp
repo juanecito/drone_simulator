@@ -116,7 +116,7 @@ std::string describe(const Event& event) {
             } else if constexpr (std::is_same_v<T, MissionFailedEvent>) {
                 return "Mission failed: " + e.reason;
             } else if constexpr (std::is_same_v<T, RolloverEvent>) {
-                return "Rolled over — reset the vehicle";
+                return e.fell ? "Fell over — reset the robot" : "Rolled over — reset the vehicle";
             } else if constexpr (std::is_same_v<T, VehicleStuckEvent>) {
                 return "Vehicle stuck";
             } else if constexpr (std::is_same_v<T, GatePassedEvent>) {
@@ -510,7 +510,7 @@ void World::publishVehicleEvents() {
             case Kind::FailsafeOff: events_.publish(FailsafeEvent{false}); break;
             case Kind::Rollover:
                 incidents_.push_back({missions::VehicleIncident::Kind::Rollover, 0.0, {}});
-                events_.publish(RolloverEvent{});
+                events_.publish(RolloverEvent{.fell = humanoidVehicle() != nullptr});
                 break;
             case Kind::Stuck: events_.publish(VehicleStuckEvent{}); break;
             case Kind::NumericalReset:
