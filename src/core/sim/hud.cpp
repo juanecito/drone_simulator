@@ -151,7 +151,32 @@ void buildGroundHud(const WorldSnapshot& s, const HudOptions& o, HudModel& h) {
     h.altitudeAmsl = {};
     h.verticalSpeed = {};
 
-    if (g.rolledOver) {
+    if (t.humanoid.present) {
+        // A walking robot: balance from its tilt, the gait instead of the wheel slip.
+        const physics::HumanoidTelemetry& hu = t.humanoid;
+        ground.loadTransfer = 0.0;
+        ground.wheelCount = 0;
+        ground.stability = g.rolledOver || hu.tiltDeg >= kBalanceWarningDeg ? HudLevel::Warning
+                           : hu.tiltDeg >= kBalanceCautionDeg               ? HudLevel::Caution
+                                                                            : HudLevel::Normal;
+        ground.roll.level = ground.stability;
+        const bool slipping = hu.feet[0].slipping || hu.feet[1].slipping;
+        ground.slip.text =
+            hu.gait == physics::GaitState::Walking
+                ? std::format("STEP {} {:.0f}/min", length(hu.stepLengthM, o.imperial),
+                              hu.cadenceSpm)
+                : std::format("{} {:.0f} W", physics::gaitStateName(hu.gait), hu.powerW);
+        ground.slip.level = slipping ? HudLevel::Warning : HudLevel::Normal;
+        if (g.rolledOver) {
+            h.warnings.push_back(
+                {s.mission.active ? "FALLEN" : "FALLEN — PRESS R TO RESET", HudLevel::Warning});
+        } else if (ground.stability != HudLevel::Normal) {
+            h.warnings.push_back({"LOSING BALANCE", ground.stability});
+        }
+        if (slipping) {
+            h.warnings.push_back({"SLIPPING", HudLevel::Caution});
+        }
+    } else if (g.rolledOver) {
         h.warnings.push_back({s.mission.active ? "ROLLED OVER" : "ROLLED OVER — PRESS R TO RESET",
                               HudLevel::Warning});
     } else if (ground.stability == HudLevel::Warning) {
@@ -249,6 +274,9 @@ HudModel buildHud(const WorldSnapshot& s, const geo::LocalFrame& frame, const Hu
                               ? std::string("BRAKE")
                               : std::format("DRV {:+.0f}%", 100.0 * s.controls.drive);
         h.mode.text = std::string(physics::driveModeName(t.ground.mode));
+        if (t.humanoid.present) {
+            h.mode.text += " " + std::string(physics::gaitStateName(t.humanoid.gait));
+        }
     }
     if (t.failsafe) {
         h.mode.text = t.rthStage ? "FAILSAFE RTH " + std::string(physics::rthStageName(*t.rthStage))
@@ -332,8 +360,8 @@ HudModel buildHud(const WorldSnapshot& s, const geo::LocalFrame& frame, const Hu
             {"CANNOT ARM: " + std::string(physics::armBlockText(t.armBlock)), HudLevel::Caution});
     }
     if (t.crashed) {
-        h.warnings.push_back({s.mission.active ? "CRASHED" : "CRASHED — PRESS R TO RESET",
-                              HudLevel::Warning});
+        h.warnings.push_back(
+            {s.mission.active ? "CRASHED" : "CRASHED — PRESS R TO RESET", HudLevel::Warning});
     }
     if (t.failsafe) {
         h.warnings.push_back({!aerial      ? "RC LINK LOST — STOPPED"
@@ -426,9 +454,7 @@ void buildMissionHud(const MissionStatus& m, const physics::Vec3& vehicle, const
             text += " (bonus)";
         }
         switch (obj.state) {
-            case ObjectiveState::Completed:
-                line = {"✓ " + text, HudLevel::Good};
-                break;
+            case ObjectiveState::Completed: line = {"✓ " + text, HudLevel::Good}; break;
             case ObjectiveState::Failed:
                 line = {"✗ " + text + (obj.detail.empty() ? "" : " — " + obj.detail),
                         HudLevel::Warning};
@@ -442,12 +468,11 @@ void buildMissionHud(const MissionStatus& m, const physics::Vec3& vehicle, const
                 }
                 line = {"▸ " + text + (extra.empty() ? "" : " — " + extra), HudLevel::Normal};
                 if (o.showMarkers && obj.targetPosition && m.state == MissionState::InProgress) {
-                    const std::string name =
-                        obj.targetName.empty() ? obj.title : obj.targetName;
+                    const std::string name = obj.targetName.empty() ? obj.title : obj.targetName;
                     h.markers.push_back(
-                        {std::format("{} {}", name,
-                                     length(glm::length(*obj.targetPosition - vehicle),
-                                            o.imperial, 0)),
+                        {std::format(
+                             "{} {}", name,
+                             length(glm::length(*obj.targetPosition - vehicle), o.imperial, 0)),
                          *obj.targetPosition});
                 }
                 break;

@@ -1524,6 +1524,7 @@ The first binary release format is a **Debian package** that installs into
 | `docs/ARCHITECTURE.md` | docs/ | Module diagram, threading model, data flow. |
 | `docs/FLIGHT_MODEL.md` | docs/ | Aerial drone: equations, parameters, reference profiles and their validation data. |
 | `docs/GROUND_MODEL.md` | docs/ | Ground drone: suspension, tyre/track and drivetrain models, reference profiles and validation data. |
+| `docs/HUMANOID_MODEL.md` | docs/ | Humanoid robot (walking ground drone): ground reaction, capture-point balance, footsteps, gait, falls, power, model and checks. |
 | `docs/TERRAIN.md` | docs/ | Procedural parameters; elevation files: rasters (formats, converting to COG with `gdal_translate -of COG`, `gdalwarp`) and LAS/LAZ (classification, DTM vs. DSM, resolution, interpolation, PDAL pipelines for ground classification); orthophoto files (formats, preparing COGs with overviews, colour adjustments); mission folder layout and path rules; online providers (protocols, URL-template placeholders, OpenTopography setup, quota); CRS and vertical datums; cache and offline use. |
 | `docs/ASTRONOMY.md` | docs/ | Time scales, algorithms (sun, moon, stars), accuracy and the reference data used for validation. |
 | `docs/MISSIONS.md` | docs/ | Mission file format: field reference generated from `mission.schema.json`, objective/failure types per vehicle, scoring, examples, authoring and validation guide. |
@@ -2317,8 +2318,8 @@ so Markdown pages appear in the generated site.
     drive/steering bars and ground telemetry (speed and odometry, pitch, roll, slope and
     surface, wheel slip, motor commands).
 - **Step 3 — Ground HUD and headlights (done):**
-  - *Ground HUD (FR-GFX-20):* for ground drones the altitude column is replaced by `PITCH`,
-    `ROLL` and `SLOPE` (degrees and surface material), followed by a load-transfer bar
+  - *Ground HUD (FR-GFX-20):* for ground drones the altitude column 
+    is replaced by `PITCH`, `ROLL` and `SLOPE` (degrees and surface material), followed by a load-transfer bar
     ((N_right − N_left) / ΣN; amber zone from 0.6, red from 0.85, where the inner wheels are
     about to lift) and a top view of the wheels coloured by their combined slip (green, amber
     from 0.2 past the tyre's peak grip, red from 0.5 when spinning or locked, grey off the

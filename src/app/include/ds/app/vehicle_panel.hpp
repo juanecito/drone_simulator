@@ -37,7 +37,9 @@ public:
 
 private:
     void buildUi();
-    void buildEditor(QWidget* parent, bool ground);
+    /// Which parameter editor.
+    enum class Editor { Aerial, Ground, Humanoid };
+    void buildEditor(QWidget* parent, Editor editor);
     void reloadProfiles();
     void loadParameters();
     void updateFigures();
@@ -61,8 +63,10 @@ private:
     QPushButton* delete_ = nullptr;
     QWidget* aerialEditor_ = nullptr;
     QWidget* groundEditor_ = nullptr;
-    std::vector<QDoubleSpinBox*> params_;        // In aerialParameters() order.
-    std::vector<QDoubleSpinBox*> groundParams_;  // In groundParameters() order.
+    QWidget* humanoidEditor_ = nullptr;
+    std::vector<QDoubleSpinBox*> params_;          // In aerialParameters() order.
+    std::vector<QDoubleSpinBox*> groundParams_;    // In groundParameters() order.
+    std::vector<QDoubleSpinBox*> humanoidParams_;  // In humanoidParameters() order.
     QLabel* model_ = nullptr;
     QPushButton* builtInModel_ = nullptr;
     std::string modelFile_;  // Model file of the edited profile ("" = procedural).

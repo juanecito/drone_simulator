@@ -17,6 +17,7 @@
 #include "ds/graphics/camera_rig.hpp"
 #include "ds/graphics/drone_model.hpp"
 #include "ds/graphics/exposure.hpp"
+#include "ds/graphics/humanoid_model.hpp"
 #include "ds/graphics/image.hpp"
 #include "ds/graphics/light.hpp"
 #include "ds/graphics/mesh.hpp"
@@ -611,6 +612,85 @@ TEST(RoverModel, LightsAndBrakeLights) {
     model.appendDrawItems(state, on);
     EXPECT_FLOAT_EQ(on[5].emissiveScale, 1.0F);
     EXPECT_LT(on[6].emissiveScale, braking[6].emissiveScale);
+}
+
+// --- Humanoid model ---------------------------------------------------------------------------
+
+HumanoidVisualState standingHumanoid(const HumanoidModel& model) {
+    // Body 0.95 m above flat ground at the origin, facing north, feet under the hips.
+    HumanoidVisualState state;
+    state.orientation = levelNorth();
+    state.position = {0.0, 0.95, 0.0};
+    for (std::size_t i = 0; i < 2; ++i) {
+        const glm::dvec3 hip = state.position + state.orientation * model.hipAt(i == 0 ? -1 : 1);
+        state.feet[i] = {hip.x, 0.0, hip.z};
+    }
+    state.lights = false;
+    return state;
+}
+
+TEST(HumanoidModel, LegsReachTheFeetWithKneesForward) {
+    const HumanoidModel model{HumanoidShape{}};
+    EXPECT_NEAR(model.hipAt(-1).y, -0.11, 1e-12);
+    EXPECT_NEAR(model.hipAt(1).y, 0.11, 1e-12);
+    const glm::dvec3 north(0.0, 0.0, -1.0);
+    const double bone = 0.5 * (model.shape().legLengthM - HumanoidModel::kAnkleHeightM);
+
+    // A bent leg: thigh and shank keep their length, the knee points forwards.
+    const glm::dvec3 hip(0.0, 0.86, 0.0);
+    const glm::dvec3 ankle(0.0, 0.08, -0.2);
+    const glm::dvec3 knee = model.kneeAt(hip, ankle, north);
+    EXPECT_NEAR(glm::length(knee - hip), bone, 1e-9);
+    EXPECT_NEAR(glm::length(ankle - knee), bone, 1e-9);
+    const glm::dvec3 mid = 0.5 * (hip + ankle);
+    EXPECT_GT(glm::dot(knee - mid, north), 0.0);
+    // Out of reach: stretched towards the ankle, never longer than the leg.
+    const glm::dvec3 far(0.0, -1.0, 0.0);
+    const glm::dvec3 straight = model.kneeAt(hip, far, north);
+    EXPECT_NEAR(glm::length(straight - hip), bone, 1e-3);
+    EXPECT_NEAR(straight.z, 0.0, 0.05);
+
+    // Body, 2 × (hip, thigh, knee, shank, ankle, foot), 2 × (upper arm, elbow, forearm, hand)
+    // and two lamps; standing, the feet are drawn where the simulation put them.
+    const HumanoidVisualState state = standingHumanoid(model);
+    std::vector<DrawItem> items;
+    model.appendDrawItems(state, items);
+    ASSERT_EQ(items.size(), 1U + 12U + 8U + 2U);
+    EXPECT_NEAR(items[6].position.y, 0.04, 0.01);  // Left foot box, just above the ground.
+    EXPECT_NEAR(items[6].position.x, state.feet[0].x, 1e-9);
+    EXPECT_FLOAT_EQ(items.back().emissiveScale, 0.0F);  // Lamps off.
+    for (const DrawItem& item : items) {
+        EXPECT_GE(item.position.y, 0.0);
+    }
+}
+
+TEST(HumanoidModel, ArmsSwingAgainstTheLegsAndLampsAimAhead) {
+    const HumanoidModel model{HumanoidShape{}};
+    HumanoidVisualState state = standingHumanoid(model);
+    // Left foot forwards, right foot back.
+    state.feet[0].z -= 0.3;
+    state.feet[1].z += 0.3;
+    std::vector<DrawItem> items;
+    model.appendDrawItems(state, items);
+    // Hands (after the legs: 1 + 12, then 4 per arm; the hand is the last of each arm).
+    const glm::dvec3 leftHand = items[1 + 12 + 3].position;
+    const glm::dvec3 rightHand = items[1 + 12 + 7].position;
+    EXPECT_GT(leftHand.z, rightHand.z + 0.1);  // Left arm back (south), right arm forwards.
+
+    state.lights = true;
+    std::vector<SpotLight> lights;
+    model.appendLights(state, lights);
+    ASSERT_EQ(lights.size(), 2U);
+    for (const SpotLight& l : lights) {
+        EXPECT_GT(glm::dot(l.direction, glm::dvec3(0.0, 0.0, -1.0)), 0.9);
+        EXPECT_LT(l.direction.y, 0.0);
+        EXPECT_GT(l.position.y, 1.6);  // In the head.
+        EXPECT_DOUBLE_EQ(l.intensityCd, HumanoidModel::kHeadlightCd);
+    }
+    EXPECT_GT(model.cameraAt().x, 0.0);
+    EXPECT_LT(model.cameraAt().z, -0.6);  // Eye height above the centre of mass.
+    const MeshBounds b = model.bodyBounds();
+    EXPECT_NEAR(b.max.z - b.min.z, 1.0, 0.15);  // Head to pelvis.
 }
 
 // --- Camera roll and rig (FR-GFX-05) --------------------------------------------------------

@@ -620,6 +620,49 @@ TEST(Hud, GroundDroneReadOutsAndWarnings) {
     EXPECT_FALSE(buildHud(s, frame, {}).ground.has_value());
 }
 
+TEST(Hud, HumanoidShowsBalanceAndGait) {
+    WorldSnapshot s;
+    s.hasVehicle = true;
+    s.telemetry.type = physics::VehicleType::Ground;
+    s.telemetry.battery.cells = 14;
+    s.telemetry.battery.voltage = 54.0;
+    s.telemetry.armed = true;
+    physics::HumanoidTelemetry& hu = s.telemetry.humanoid;
+    hu.present = true;
+    hu.gait = physics::GaitState::Walking;
+    hu.stepLengthM = 0.62;
+    hu.cadenceSpm = 118.0;
+    hu.tiltDeg = 3.0;
+    s.telemetry.ground.loadTransfer = 0.95;  // Foot loads: not a rollover risk for a walker.
+    const geo::LocalFrame frame({40.4, -3.7, 650.0});
+
+    HudModel h = buildHud(s, frame, {});
+    ASSERT_TRUE(h.ground.has_value());
+    EXPECT_EQ(h.ground->wheelCount, 0);
+    EXPECT_EQ(h.ground->slip.text, "STEP 0.6 m 118/min");
+    EXPECT_EQ(h.mode.text, "Manual Walking");
+    EXPECT_TRUE(h.warnings.empty());
+
+    hu.tiltDeg = 15.0;
+    hu.feet[1].slipping = true;
+    h = buildHud(s, frame, {});
+    std::vector<std::string> texts;
+    for (const HudItem& w : h.warnings) {
+        texts.push_back(w.text);
+    }
+    EXPECT_EQ(texts, (std::vector<std::string>{"LOSING BALANCE", "SLIPPING"}));
+    EXPECT_EQ(h.warnings[0].level, HudLevel::Caution);
+
+    hu.gait = physics::GaitState::Fallen;
+    hu.feet[1].slipping = false;
+    s.telemetry.ground.rolledOver = true;
+    h = buildHud(s, frame, {});
+    ASSERT_FALSE(h.warnings.empty());
+    EXPECT_EQ(h.warnings[0].text, "FALLEN — PRESS R TO RESET");
+    EXPECT_EQ(h.ground->stability, HudLevel::Warning);
+    EXPECT_NE(h.ground->slip.text.find("Fallen"), std::string::npos) << h.ground->slip.text;
+}
+
 TEST(Hud, ReturnToHomeAndGpsModeWarnings) {
     WorldSnapshot s;
     s.hasVehicle = true;

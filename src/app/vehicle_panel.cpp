@@ -26,6 +26,7 @@
 #include "ds/app/simulation_controller.hpp"
 #include "ds/physics/aerial_profile.hpp"
 #include "ds/physics/ground_profile.hpp"
+#include "ds/physics/humanoid_profile.hpp"
 
 namespace ds::app {
 namespace {
@@ -47,7 +48,7 @@ VehiclePanel::VehiclePanel(SimulationController& simulation, QWidget* parent)
     refresh();
 }
 
-void VehiclePanel::buildEditor(QWidget* parent, bool ground) {
+void VehiclePanel::buildEditor(QWidget* parent, Editor editor) {
     auto* layout = new QVBoxLayout(parent);
     layout->setContentsMargins(0, 0, 0, 0);
     // One group box per parameter group, in table order.
@@ -60,8 +61,10 @@ void VehiclePanel::buildEditor(QWidget* parent, bool ground) {
             layout->addWidget(box);
         }
         auto* spin = new QDoubleSpinBox;
-        spin->setObjectName((ground ? QStringLiteral("GroundParam") : QStringLiteral("Param")) +
-                            fromView(d.pointer));
+        const QString prefix = editor == Editor::Ground     ? QStringLiteral("GroundParam")
+                               : editor == Editor::Humanoid ? QStringLiteral("HumanoidParam")
+                                                            : QStringLiteral("Param");
+        spin->setObjectName(prefix + fromView(d.pointer));
         spin->setRange(d.min, d.max);
         spin->setDecimals(d.kind == physics::ParamKind::Integer ? 0 : d.decimals);
         // One step changes the second-to-last shown digit (e.g. 0.01 for 3 decimals).
@@ -77,16 +80,27 @@ void VehiclePanel::buildEditor(QWidget* parent, bool ground) {
             updateButtons();
         });
         form->addRow(fromView(d.label) + QLatin1Char(':'), spin);
-        (ground ? groundParams_ : params_).push_back(spin);
+        (editor == Editor::Ground     ? groundParams_
+         : editor == Editor::Humanoid ? humanoidParams_
+                                      : params_)
+            .push_back(spin);
     };
-    if (ground) {
-        for (const physics::GroundParamDescriptor& d : physics::groundParameters()) {
-            add(d);
-        }
-    } else {
-        for (const physics::ParamDescriptor& d : physics::aerialParameters()) {
-            add(d);
-        }
+    switch (editor) {
+        case Editor::Aerial:
+            for (const physics::ParamDescriptor& d : physics::aerialParameters()) {
+                add(d);
+            }
+            break;
+        case Editor::Ground:
+            for (const physics::GroundParamDescriptor& d : physics::groundParameters()) {
+                add(d);
+            }
+            break;
+        case Editor::Humanoid:
+            for (const physics::HumanoidParamDescriptor& d : physics::humanoidParameters()) {
+                add(d);
+            }
+            break;
     }
 }
 
@@ -135,7 +149,7 @@ void VehiclePanel::buildUi() {
     chooseModel->setObjectName(QStringLiteral("ChooseModelButton"));
     chooseModel->setToolTip(
         tr("Draw the body from a glTF 2.0 (.gltf, .glb) or OBJ file, fitted "
-           "to the built-in body; wheels, propellers and lights stay."));
+           "to the built-in body; wheels, propellers, legs and lights stay."));
     builtInModel_ = new QPushButton(tr("Built-in"));
     builtInModel_->setObjectName(QStringLiteral("BuiltInModelButton"));
     modelRow->addWidget(chooseModel);
@@ -168,12 +182,16 @@ void VehiclePanel::buildUi() {
     // Parameter editors: one per vehicle type, the one of the flown type shown.
     aerialEditor_ = new QWidget;
     aerialEditor_->setObjectName(QStringLiteral("AerialEditor"));
-    buildEditor(aerialEditor_, false);
+    buildEditor(aerialEditor_, Editor::Aerial);
     layout->addWidget(aerialEditor_);
     groundEditor_ = new QWidget;
     groundEditor_->setObjectName(QStringLiteral("GroundEditor"));
-    buildEditor(groundEditor_, true);
+    buildEditor(groundEditor_, Editor::Ground);
     layout->addWidget(groundEditor_);
+    humanoidEditor_ = new QWidget;
+    humanoidEditor_->setObjectName(QStringLiteral("HumanoidEditor"));
+    buildEditor(humanoidEditor_, Editor::Humanoid);
+    layout->addWidget(humanoidEditor_);
 
     auto* editBox = new QHBoxLayout;
     status_ = new QLabel;
@@ -229,9 +247,9 @@ void VehiclePanel::reloadProfiles() {
 }
 
 void VehiclePanel::loadParameters() {
-    const bool ground = simulation_->vehicleType() == physics::VehicleType::Ground;
-    aerialEditor_->setVisible(!ground);
-    groundEditor_->setVisible(ground);
+    aerialEditor_->setVisible(simulation_->aerialProfile() != nullptr);
+    groundEditor_->setVisible(simulation_->groundProfile() != nullptr);
+    humanoidEditor_->setVisible(simulation_->humanoidProfile() != nullptr);
     if (const physics::AerialProfile* p = simulation_->aerialProfile()) {
         description_->setText(QString::fromStdString(p->description));
         setModelFile(p->modelFile, false);
@@ -248,12 +266,53 @@ void VehiclePanel::loadParameters() {
             const QSignalBlocker block(groundParams_[i]);
             groundParams_[i]->setValue(descriptors[i].get(*g));
         }
+    } else if (const physics::HumanoidProfile* h = simulation_->humanoidProfile()) {
+        description_->setText(QString::fromStdString(h->description));
+        setModelFile(h->modelFile, false);
+        const auto descriptors = physics::humanoidParameters();
+        for (std::size_t i = 0; i < humanoidParams_.size(); ++i) {
+            const QSignalBlocker block(humanoidParams_[i]);
+            humanoidParams_[i]->setValue(descriptors[i].get(*h));
+        }
     }
     edited_ = false;
     updateButtons();
 }
 
 void VehiclePanel::updateFigures() {
+    if (const physics::HumanoidProfile* h = simulation_->humanoidProfile()) {
+        const physics::HumanoidStats s = physics::computeHumanoidStats(*h);
+        QString text = tr("Height %1 m, mass %2 kg\n"
+                          "Top walking speed: %3 m/s (%4 km/h), %5 steps/min, %6 m steps\n"
+                          "Balance time scale (pendulum period): %7 s\n"
+                          "Battery: %8 kWh\n"
+                          "Standing: %9 W, %10 h\n"
+                          "Walking at %11 m/s: %12 W (%13 A), %14 h, range %15 km")
+                           .arg(h->body.heightM, 0, 'f', 2)
+                           .arg(h->body.massKg, 0, 'f', 0)
+                           .arg(s.topSpeedMs, 0, 'f', 2)
+                           .arg(3.6 * s.topSpeedMs, 0, 'f', 1)
+                           .arg(s.cadenceSpm, 0, 'f', 0)
+                           .arg(s.stepLengthAtTopM, 0, 'f', 2)
+                           .arg(s.pendulumPeriodS, 0, 'f', 2)
+                           .arg(s.energyWh / 1000.0, 0, 'f', 2)
+                           .arg(s.standingPowerW, 0, 'f', 0)
+                           .arg(s.standingEnduranceH, 0, 'f', 1)
+                           .arg(s.cruiseSpeedMs, 0, 'f', 2)
+                           .arg(s.cruisePowerW, 0, 'f', 0)
+                           .arg(s.cruiseCurrentA, 0, 'f', 1)
+                           .arg(s.walkingEnduranceH, 0, 'f', 1)
+                           .arg(s.rangeKm, 0, 'f', 1);
+        text += tr("\nSteepest walkable slope:");
+        for (const physics::FootholdLimit& l : s.slopes) {
+            text += tr("\n  %1: %2°%3")
+                        .arg(fromView(physics::surfaceMaterialName(l.material)))
+                        .arg(l.maxSlopeDeg, 0, 'f', 0)
+                        .arg(l.frictionLimited ? tr(" (soles slip)") : tr(" (ankle limit)"));
+        }
+        figures_->setText(text);
+        return;
+    }
     if (const physics::GroundProfile* g = simulation_->groundProfile()) {
         const physics::GroundStats s = physics::computeGroundStats(*g);
         QString text = tr("Top speed: %1 m/s (%2 km/h)\n"
@@ -349,6 +408,14 @@ void VehiclePanel::apply() {
         const auto descriptors = physics::groundParameters();
         for (std::size_t i = 0; i < groundParams_.size(); ++i) {
             descriptors[i].set(p, groundParams_[i]->value());
+        }
+        p.modelFile = modelFile_;
+        applied = simulation_->applyProfile(p);
+    } else if (const physics::HumanoidProfile* h = simulation_->humanoidProfile()) {
+        physics::HumanoidProfile p = *h;
+        const auto descriptors = physics::humanoidParameters();
+        for (std::size_t i = 0; i < humanoidParams_.size(); ++i) {
+            descriptors[i].set(p, humanoidParams_[i]->value());
         }
         p.modelFile = modelFile_;
         applied = simulation_->applyProfile(p);

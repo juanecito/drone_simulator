@@ -21,6 +21,7 @@
 #include "ds/graphics/camera.hpp"
 #include "ds/graphics/camera_rig.hpp"
 #include "ds/graphics/drone_model.hpp"
+#include "ds/graphics/humanoid_model.hpp"
 #include "ds/graphics/mesh_loader.hpp"
 #include "ds/graphics/rover_model.hpp"
 #include "ds/graphics/weather_view.hpp"
@@ -114,9 +115,13 @@ public:
     [[nodiscard]] const physics::AerialProfile* aerialProfile() const noexcept {
         return std::get_if<physics::AerialProfile>(&profile_);
     }
-    /// @brief The flown profile if it is a ground one, else null.
+    /// @brief The flown profile if it is a ground (rover) one, else null.
     [[nodiscard]] const physics::GroundProfile* groundProfile() const noexcept {
         return std::get_if<physics::GroundProfile>(&profile_);
+    }
+    /// @brief The flown profile if it is a humanoid (walking ground drone), else null.
+    [[nodiscard]] const physics::HumanoidProfile* humanoidProfile() const noexcept {
+        return std::get_if<physics::HumanoidProfile>(&profile_);
     }
     /// @brief Key of the flown profile.
     [[nodiscard]] QString profileKey() const {
@@ -353,6 +358,7 @@ private:
     void buildModel();
     void appendVehicleItems(const sim::WorldSnapshot& s);
     [[nodiscard]] graphics::RoverVisualState roverState(const sim::WorldSnapshot& s) const;
+    [[nodiscard]] graphics::HumanoidVisualState humanoidState(const sim::WorldSnapshot& s) const;
     [[nodiscard]] static std::size_t typeIndex(physics::VehicleType type) noexcept {
         return type == physics::VehicleType::Ground ? 1 : 0;
     }
@@ -383,6 +389,7 @@ private:
     bool modified_ = false;
     std::unique_ptr<graphics::DroneModel> model_;
     std::unique_ptr<graphics::RoverModel> rover_;
+    std::unique_ptr<graphics::HumanoidModel> humanoid_;
     /// Model files (FR-GFX-12): `~/.drone_simulation/models`, then `<assets>/models`.
     std::unique_ptr<graphics::ModelLibrary> models_;
 

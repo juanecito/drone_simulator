@@ -29,7 +29,9 @@ astronomically correct day/night sky.
 > zones, parking bays, ramps and bridges in the free-flight scene. The **ground drone** (a 4WD
 > skid-steer RC rover) is driven in free mode and in its own missions, up ramps and over
 > bridges, with its own HUD (pitch, roll and a rollover warning, slope, wheel slip, odometer)
-> and headlights that light the way at night. Vehicles and obstacles can be drawn from your
+> and headlights that light the way at night. A **humanoid robot** (1.80 m, 50 kg, 2.3 kWh) is
+> a walking ground drone: it balances on its feet, steps to catch a push and falls over when
+> shoved too hard. Vehicles and obstacles can be drawn from your
 > own glTF 2.0 or OBJ model files. **Weather** comes from presets or a generator, with:
 > - cloud layers, rain, snow, fog and lightning;
 > - wet and snowy ground;
@@ -118,11 +120,13 @@ rate.
   (crashes, arming refused, battery warnings). *Take Off From Free-Camera Position* moves the
   take-off point.
 - **Vehicle tab:** choose the type (aerial or ground drone) and a profile (5″ FPV racer,
-  sub-250 g camera drone, 1.5 kg survey quad, the 4WD rover, or your own). Aerial profiles
-  show their computed hover throttle, thrust-to-weight, endurance, top speed and the highest
-  wind level they can handle; ground profiles their top speed, acceleration, steepest
-  climbable slope per surface, static rollover angles and range. All parameters can be edited
-  (*Apply* to use them) and saved as your own profile. Each type remembers its profile.
+  sub-250 g camera drone, 1.5 kg survey quad, the 4WD rover, the 1.80 m humanoid robot, or
+  your own). Aerial profiles show their computed hover throttle, thrust-to-weight, endurance,
+  top speed and the highest wind level they can handle; ground profiles their top speed,
+  acceleration, steepest climbable slope per surface, static rollover angles and range; the
+  humanoid its walking speed, cadence, standing and walking endurance, range and slopes. All
+  parameters can be edited (*Apply* to use them) and saved as your own profile. Each type
+  remembers its profile.
   *Model: Choose…* draws the body from a glTF 2.0 (`.gltf`, `.glb`) or OBJ file, fitted to
   the built-in body (wheels, propellers and lights stay); *Built-in* goes back.
 - **Settings › Controls:** choose the keyboard or a joystick (RC transmitter in USB joystick
@@ -188,6 +192,8 @@ uses another database file (for testing). Uninstalling the package never touches
   profiles and validation.
 - [Ground model](docs/GROUND_MODEL.md) — ground drone: suspension, tyres, drivetrain, drive
   controller, reference profile and checks (M6, in progress).
+- [Humanoid model](docs/HUMANOID_MODEL.md) — walking humanoid robot: ground reaction,
+  capture-point balance, footsteps, gait, falls, power, the drawn model and checks.
 - [Frame pipeline](docs/FRAME_PIPELINE.md) ([PDF](docs/FRAME_PIPELINE.pdf)) — threads, the
   simulation tick, weather, astronomy, terrain and missions, and how one frame is rendered.
 - [OpenGL](docs/OPENGL.md) ([PDF](docs/OPENGL.pdf)) — the single context and Qt integration,
