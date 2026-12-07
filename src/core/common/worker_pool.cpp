@@ -10,13 +10,17 @@
 
 namespace ds::common {
 
+constexpr size_t MAX_THREADS_POOL = 8;
+
 std::size_t WorkerPool::defaultThreadCount() noexcept {
     const unsigned hardware = std::thread::hardware_concurrency();
     return hardware > 3 ? hardware - 2 : 1;
 }
 
 WorkerPool::WorkerPool(std::size_t threads) {
-    const std::size_t count = threads == 0 ? defaultThreadCount() : threads;
+    std::size_t count = threads == 0 ? defaultThreadCount() : threads;
+    if (count > MAX_THREADS_POOL) count = MAX_THREADS_POOL;
+    
     threads_.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
         threads_.emplace_back([this](const std::stop_token& stop) { run(stop); });
